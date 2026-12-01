@@ -309,7 +309,7 @@ ${JSON.stringify(text)}
       const parsed: unknown = JSON.parse(result.response);
 
       try {
-        return this.normalizeLlmExtraction(parsed);
+        return this.normalizeLlmExtraction(parsed, text);
       } catch (error) {
         this.logger.warn(
           `LLM validation failed: ${error instanceof Error ? error.message : String(error)
@@ -342,6 +342,7 @@ ${JSON.stringify(text)}
 
   private normalizeLlmExtraction(
     value: unknown,
+    text: string,
   ): PropertySearchExtraction {
     if (!this.isRecord(value)) {
       throw new Error('Extraction must be a JSON object');
@@ -373,8 +374,16 @@ ${JSON.stringify(text)}
       return item;
     };
 
-    const minBudget = numberField('minBudget');
-    const maxBudget = numberField('maxBudget');
+    let minBudget = numberField('minBudget');
+let maxBudget = numberField('maxBudget');
+
+const explicitBudget = this.extractBudgetRange(text, true);
+if (
+  (explicitBudget.minBudget === null) !==
+  (explicitBudget.maxBudget === null)
+) {
+  ({ minBudget, maxBudget } = explicitBudget);
+}
     const minArea = numberField('minArea');
     const maxArea = numberField('maxArea');
 
@@ -594,7 +603,7 @@ ${JSON.stringify(text)}
 
 
 
-  private extractBudgetRange(value: string): {
+  private extractBudgetRange(value: string, singleAmountOnly = false): {
     minBudget: number | null;
     maxBudget: number | null;
   } {
@@ -704,7 +713,7 @@ ${JSON.stringify(text)}
       }
     }
 
-    if (tokens.length === 0) {
+    if (tokens.length === 0 || (singleAmountOnly && tokens.length !== 1)) {
       return { minBudget: null, maxBudget: null };
     }
 
@@ -757,7 +766,7 @@ ${JSON.stringify(text)}
       /\bup to\s*$/i,
       /\b(?:under|below|less than|at most)\s*$/i,
       /\b(?:maximum|max|budget maximum)\s*$/i,
-      /\b(?:my\s+)?maximum budget(?:\s+is)?\s*$/i,
+      /\b(?:my\s+)?maximum budget(?:\s+(?:is|of))?\s*$/i,
       /\b(?:moins de|au maximum|au plus)\s*$/i,
       /\b(?:jusqu'a|pas plus de|inferieur a)\s*$/i,
       /\bne depassant pas\s*$/i,
@@ -772,6 +781,7 @@ ${JSON.stringify(text)}
       /\b(?:a partir de|superieur a)\s*$/i,
       /\b(?:pelo menos|mais de|acima de)\s*$/i,
       /\b(?:commence a|commencant a)\s*$/i,
+      /\bminimum budget(?:\s+(?:is|of))?\s*$/i,
       /\bminimum purchase price is\s*$/i,
     ];
 
