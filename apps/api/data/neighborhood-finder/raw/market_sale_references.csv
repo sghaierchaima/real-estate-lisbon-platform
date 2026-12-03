@@ -1,0 +1,19 @@
+﻿name,ine_geocode,source_area,geographic_level,indicator_id,source_period,buyer_category,unit,price_per_sqm,source_url,status
+Parque das Nações,1A0110662,Parque das Nações,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,6269,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Avenidas Novas,1A0110657,Avenidas Novas,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,6144,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Campo de Ourique,1A0110659,Campo de Ourique,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,6055,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Alfama,,,,0014761,2.º Trimestre de 2026,Total,EUR/m²,,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,geography_pending
+Belém,1A0110658,Belém,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,5889,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Marvila,1A0110621,Marvila,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,4952,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Príncipe Real,,,,0014761,2.º Trimestre de 2026,Total,EUR/m²,,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,geography_pending
+Estrela,1A0110660,Estrela,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,5770,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Alvalade,1A0110654,Alvalade,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,5152,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Benfica,1A0110608,Benfica,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,4792,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Lumiar,1A0110618,Lumiar,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,4877,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Arroios,1A0110656,Arroios,freguesia,0014761,2.º Trimestre de 2026,Total,EUR/m²,4734,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Graça,,,,0014761,2.º Trimestre de 2026,Total,EUR/m²,,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,geography_pending
+Oeiras,1A01110,Oeiras,municipality,0014761,2.º Trimestre de 2026,Total,EUR/m²,4438,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Cascais,1A01105,Cascais,municipality,0014761,2.º Trimestre de 2026,Total,EUR/m²,4889,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Sintra,1A01111,Sintra,municipality,0014761,2.º Trimestre de 2026,Total,EUR/m²,3068,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Amadora,1A01115,Amadora,municipality,0014761,2.º Trimestre de 2026,Total,EUR/m²,3315,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
+Loures,1A01107,Loures,municipality,0014761,2.º Trimestre de 2026,Total,EUR/m²,3421,https://www.ine.pt/ine/json_indicador/pindica.jsp?op=2&varcd=0014761&lang=PT,available
