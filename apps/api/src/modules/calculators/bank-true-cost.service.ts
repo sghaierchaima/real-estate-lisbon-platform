@@ -701,7 +701,7 @@ export class BankTrueCostService {
       number,
   ): number {
     if (
-      loanTermYears >
+      loanTermYears >=
       5
     ) {
       return 0.006;
