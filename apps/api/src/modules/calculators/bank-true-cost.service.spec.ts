@@ -376,33 +376,17 @@ describe(
           },
         );
 
-        it(
-          'should apply 0.5 percent for a 5 year loan',
-          () => {
-            const result =
-              service.calculate(
-                createDto({
-                  loanAmount:
-                    200000,
+        it('should apply 0.6 percent for a 5 year loan', () => {
+  const result = service.calculate(
+    createDto({
+      loanAmount: 200000,
+      loanTermYears: 5,
+    }),
+  );
 
-                  loanTermYears:
-                    5,
-                }),
-              );
-
-            expect(
-              result.mortgageStampDutyRate,
-            ).toBe(
-              0.5,
-            );
-
-            expect(
-              result.mortgageStampDuty,
-            ).toBe(
-              1000,
-            );
-          },
-        );
+  expect(result.mortgageStampDutyRate).toBe(0.6);
+  expect(result.mortgageStampDuty).toBe(1200);
+});
 
         it(
           'should return zero mortgage stamp duty when there is no loan',
