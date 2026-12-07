@@ -481,6 +481,11 @@ export class ProfessionalsService {
         ...(type ? { professionalType: type } : {}),
       },
       orderBy: { createdAt: 'desc' },
+      omit: {
+        verificationDocumentUrl: true,
+        verificationDocumentName: true,
+        verificationDocumentMimeType: true,
+      },
       include: {
         user: {
           select: {
@@ -500,6 +505,11 @@ export class ProfessionalsService {
       where: {
         id,
         verificationStatus: VerificationStatus.ACTIVE,
+      },
+      omit: {
+        verificationDocumentUrl: true,
+        verificationDocumentName: true,
+        verificationDocumentMimeType: true,
       },
       include: {
         user: {
