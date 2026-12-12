@@ -112,6 +112,7 @@ model User {
   password String?
   fullName String?
   role     Role    @default(BUYER)
+  sessionVersion Int @default(0)
 
   profileCompletion Int         @default(20)
   profileTier       ProfileTier @default(REGISTERED)
