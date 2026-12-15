@@ -155,10 +155,13 @@ model ProfessionalProfile {
   isFeatured         Boolean            @default(false)
   profileCompletion  Int                @default(0)
 
-  // Professional verification
-  verificationDocumentUrl      String?
-  verificationDocumentName     String?
-  verificationDocumentMimeType String?
+   // Professional verification
+  verificationDocumentUrl          String?
+  verificationDocumentName         String?
+  verificationDocumentMimeType     String?
+  verificationDocumentPublicId     String?
+  verificationDocumentResourceType String?
+  verificationDocumentFormat       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

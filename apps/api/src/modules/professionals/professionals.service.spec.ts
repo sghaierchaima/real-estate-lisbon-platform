@@ -217,17 +217,22 @@ describe(
           prisma as unknown as PrismaService,
           notificationsService as unknown as NotificationsService,
           emailService as unknown as EmailService,
-         {
-    matchLead: jest.fn(),
-    rematchWaitingLeadsForProfessional:
-      jest.fn().mockResolvedValue(undefined),
-  } as unknown as AutoMatchingService,
+          {
+            matchLead: jest.fn(),
+            rematchWaitingLeadsForProfessional:
+              jest.fn().mockResolvedValue(undefined),
+          } as unknown as AutoMatchingService,
 
           {
+
             uploadProfessionalVerification: jest.fn().mockResolvedValue({
               secure_url: 'https://example.com/test-verification.pdf',
               public_id: 'test-verification-document',
+              resource_type: 'image',
+              format: 'pdf',
+              type: 'authenticated',
             }),
+
           } as unknown as CloudinaryService,
 
         );
@@ -659,139 +664,171 @@ describe(
         );
 
 
-          it(
-            'should approve application and promote user to PROFESSIONAL',
-            async () => {
+        it(
+          'should reject approval when secure document references are missing',
+          async () => {
+            prisma.professionalProfile.findUnique.mockResolvedValue({
+              ...pendingProfessional,
 
-              prisma.professionalProfile.findUnique.mockResolvedValue({
-                ...pendingProfessional,
-                verificationDocumentUrl:
-                  'https://example.com/test-verification.pdf',
-              });
+              verificationDocumentUrl:
+                'https://example.com/legacy-document.pdf',
+
+              verificationDocumentPublicId: null,
+              verificationDocumentResourceType: null,
+            });
+
+            await expect(
+              service.approve('professional-1'),
+            ).rejects.toThrow(
+              'This professional application has no verification document.',
+            );
+
+            expect(
+              prisma.$transaction,
+            ).not.toHaveBeenCalled();
+          },
+        );
 
 
-              const activeProfessional = {
-                ...pendingProfessional,
+        it(
+          'should approve application and promote user to PROFESSIONAL',
+          async () => {
 
-                verificationStatus:
-                  VerificationStatus.ACTIVE,
 
-                user: {
-                  ...professionalUser,
+            prisma.professionalProfile.findUnique.mockResolvedValue({
+              ...pendingProfessional,
 
-                  role:
-                    Role.PROFESSIONAL,
-                },
-              };
+              verificationDocumentPublicId:
+                'test-verification-document',
 
-              const tx = {
-                user: {
-                  update:
-                    jest.fn()
-                      .mockResolvedValue({
-                        ...professionalUser,
+              verificationDocumentResourceType:
+                'image',
+            });
 
-                        role:
-                          Role.PROFESSIONAL,
-                      }),
-                },
 
-                professionalProfile: {
-                  update:
-                    jest.fn()
-                      .mockResolvedValue(
-                        activeProfessional,
-                      ),
-                },
-              };
 
-              prisma.$transaction.mockImplementation(
-                async (
-                  callback:
-                    (
-                      transaction: typeof tx,
-                    ) =>
-                      Promise<unknown>,
-                ) =>
-                  callback(
-                    tx,
-                  ),
+            const activeProfessional = {
+              ...pendingProfessional,
+
+              verificationStatus:
+                VerificationStatus.ACTIVE,
+
+              user: {
+                ...professionalUser,
+
+                role:
+                  Role.PROFESSIONAL,
+              },
+            };
+
+            const tx = {
+              user: {
+                update:
+                  jest.fn()
+                    .mockResolvedValue({
+                      ...professionalUser,
+
+                      role:
+                        Role.PROFESSIONAL,
+                    }),
+              },
+
+              professionalProfile: {
+                update:
+                  jest.fn()
+                    .mockResolvedValue(
+                      activeProfessional,
+                    ),
+              },
+            };
+
+            prisma.$transaction.mockImplementation(
+              async (
+                callback:
+                  (
+                    transaction: typeof tx,
+                  ) =>
+                    Promise<unknown>,
+              ) =>
+                callback(
+                  tx,
+                ),
+            );
+
+            notificationsService
+              .create
+              .mockResolvedValue(
+                {},
               );
 
-              notificationsService
-                .create
-                .mockResolvedValue(
-                  {},
-                );
+            emailService
+              .sendMail
+              .mockResolvedValue(
+                undefined,
+              );
 
-              emailService
-                .sendMail
-                .mockResolvedValue(
-                  undefined,
-                );
+            const result =
+              await service.approve(
+                'professional-1',
+              );
 
-              const result =
-                await service.approve(
-                  'professional-1',
-                );
+            expect(
+              tx.user.update,
+            ).toHaveBeenCalledWith({
+              where: {
+                id:
+                  'professional-user-1',
+              },
 
-              expect(
-                tx.user.update,
-              ).toHaveBeenCalledWith({
+              data: {
+                role:
+                  Role.PROFESSIONAL,
+              },
+            });
+
+            expect(
+              tx
+                .professionalProfile
+                .update,
+            ).toHaveBeenCalledWith(
+              expect.objectContaining({
                 where: {
                   id:
-                    'professional-user-1',
+                    'professional-1',
                 },
 
                 data: {
-                  role:
-                    Role.PROFESSIONAL,
+                  verificationStatus:
+                    VerificationStatus.ACTIVE,
                 },
-              });
+              }),
+            );
 
-              expect(
-                tx
-                  .professionalProfile
-                  .update,
-              ).toHaveBeenCalledWith(
-                expect.objectContaining({
-                  where: {
-                    id:
-                      'professional-1',
-                  },
+            expect(
+              notificationsService
+                .create,
+            ).toHaveBeenCalledWith({
+              userId:
+                'professional-user-1',
 
-                  data: {
-                    verificationStatus:
-                      VerificationStatus.ACTIVE,
-                  },
-                }),
-              );
+              title:
+                'Professional Profile Approved',
 
-              expect(
-                notificationsService
-                  .create,
-              ).toHaveBeenCalledWith({
-                userId:
-                  'professional-user-1',
+              message:
+                'Your professional profile has been approved. Sign in again to access your professional workspace.',
 
-                title:
-                  'Professional Profile Approved',
+              type:
+                NotificationType.SYSTEM,
+            });
 
-                message:
-                  'Your professional profile has been approved. Sign in again to access your professional workspace.',
-
-                type:
-                  NotificationType.SYSTEM,
-              });
-
-              expect(
-                result
-                  .verificationStatus,
-              ).toBe(
-                VerificationStatus.ACTIVE,
-              );
-            },
-          );
+            expect(
+              result
+                .verificationStatus,
+            ).toBe(
+              VerificationStatus.ACTIVE,
+            );
+          },
+        );
       },
     );
 

@@ -76,11 +76,18 @@ export class ProfessionalsService {
   async findOne(id: string) {
     const professional =
       await this.prisma.professionalProfile.findUnique({
-        where: {
-          id,
-        },
+        
+where: {
+  id,
+},
 
-        include: {
+omit: {
+  verificationDocumentName: false,
+  verificationDocumentMimeType: false,
+},
+
+include: {
+
           user: {
             select: {
               id: true,
@@ -117,16 +124,71 @@ export class ProfessionalsService {
     return professional;
   }
 
-  async approve(id: string) {
+  async getVerificationDocument(id: string) {
     const professional =
       await this.prisma.professionalProfile.findUnique({
-        where: {
-          id,
-        },
-        include: {
-          user: true,
+        where: { id },
+        select: {
+          verificationDocumentPublicId: true,
+          verificationDocumentResourceType: true,
+          verificationDocumentFormat: true,
+          verificationDocumentMimeType: true,
         },
       });
+
+    if (
+      !professional ||
+      !professional.verificationDocumentPublicId ||
+      !professional.verificationDocumentResourceType
+    ) {
+      throw new NotFoundException(
+        'Secure verification document not found.',
+      );
+    }
+
+    const buffer =
+      await this.cloudinaryService
+        .downloadProfessionalVerification(
+          professional.verificationDocumentPublicId,
+          professional.verificationDocumentResourceType,
+          professional.verificationDocumentFormat,
+        );
+
+    const allowedMimeTypes = [
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+    ];
+
+    const mimeType =
+      professional.verificationDocumentMimeType;
+
+    return {
+      buffer,
+      mimeType:
+        mimeType && allowedMimeTypes.includes(mimeType)
+          ? mimeType
+          : 'application/octet-stream',
+    };
+  }
+
+
+  async approve(id: string) {
+    const professional =
+      
+await this.prisma.professionalProfile.findUnique({
+  where: {
+    id,
+  },
+  omit: {
+    verificationDocumentPublicId: false,
+    verificationDocumentResourceType: false,
+  },
+  include: {
+    user: true,
+  },
+});
+
 
     if (!professional) {
       throw new NotFoundException(
@@ -152,10 +214,12 @@ export class ProfessionalsService {
         'Only pending professional applications can be approved',
       );
     }
-    if (
-      !professional
-        .verificationDocumentUrl
-    ) {
+    
+if (
+  !professional.verificationDocumentPublicId ||
+  !professional.verificationDocumentResourceType
+) {
+
       throw new BadRequestException(
         'This professional application has no verification document.',
       );
@@ -181,6 +245,10 @@ export class ProfessionalsService {
               verificationStatus:
                 VerificationStatus.ACTIVE,
             },
+            omit: {
+  verificationDocumentName: false,
+  verificationDocumentMimeType: false,
+},
             include: {
               user: {
                 select: {
@@ -303,13 +371,13 @@ export class ProfessionalsService {
   async reject(id: string) {
     const professional =
       await this.prisma.professionalProfile.findUnique({
-        where: {
-          id,
-        },
-        include: {
-          user: true,
-        },
-      });
+  where: {
+    id,
+  },
+  include: {
+    user: true,
+  },
+});
 
     if (!professional) {
       throw new NotFoundException(
@@ -352,10 +420,14 @@ export class ProfessionalsService {
               id: professional.id,
             },
             data: {
-              verificationStatus:
-                VerificationStatus.REJECTED,
-            },
-            include: {
+  verificationStatus:
+    VerificationStatus.REJECTED,
+},
+omit: {
+  verificationDocumentName: false,
+  verificationDocumentMimeType: false,
+},
+include: {
               user: {
                 select: {
                   id: true,
@@ -474,6 +546,7 @@ export class ProfessionalsService {
     });
   }
 
+  
   async findPublicByType(type?: ProfessionalType) {
     return this.prisma.professionalProfile.findMany({
       where: {
@@ -481,7 +554,21 @@ export class ProfessionalsService {
         ...(type ? { professionalType: type } : {}),
       },
       orderBy: { createdAt: 'desc' },
-      include: {
+      select: {
+        id: true,
+        userId: true,
+        professionalType: true,
+        companyName: true,
+        bio: true,
+        languages: true,
+        rating: true,
+        reviewsCount: true,
+        clientsCount: true,
+        verificationStatus: true,
+        isFeatured: true,
+        profileCompletion: true,
+        createdAt: true,
+        updatedAt: true,
         user: {
           select: {
             id: true,
@@ -493,40 +580,53 @@ export class ProfessionalsService {
         },
       },
     });
-
   }
+
   async findPublicOne(id: string) {
-    const professional = await this.prisma.professionalProfile.findFirst({
-      where: {
-        id,
-        verificationStatus: VerificationStatus.ACTIVE,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            avatarUrl: true,
-            role: true,
-            phone: true,
-            country: true,
-            city: true,
+    const professional =
+      await this.prisma.professionalProfile.findFirst({
+        where: {
+          id,
+          verificationStatus: VerificationStatus.ACTIVE,
+        },
+        select: {
+          id: true,
+          userId: true,
+          professionalType: true,
+          companyName: true,
+          bio: true,
+          languages: true,
+          rating: true,
+          reviewsCount: true,
+          clientsCount: true,
+          verificationStatus: true,
+          isFeatured: true,
+          profileCompletion: true,
+          createdAt: true,
+          updatedAt: true,
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              avatarUrl: true,
+              role: true,
+              phone: true,
+              country: true,
+              city: true,
+            },
+          },
+          properties: {
+            where: {
+              status: 'PUBLISHED',
+            },
+            orderBy: {
+              createdAt: 'desc',
+            },
+            take: 6,
           },
         },
-        properties: {
-          where: {
-            status: "PUBLISHED",
-          },
-          orderBy: {
-            createdAt: "desc",
-          },
-          take: 6,
-        },
-      },
-
-
-    });
+      });
 
     if (!professional) {
       throw new NotFoundException('Professional not found');
@@ -534,6 +634,8 @@ export class ProfessionalsService {
 
     return professional;
   }
+
+
   async findMe(userId: string) {
     const professional = await this.prisma.professionalProfile.findUnique({
       where: { userId },
@@ -825,7 +927,8 @@ export class ProfessionalsService {
           verificationStatus:
             VerificationStatus.PENDING,
 
-          // Cloudinary HTTPS URL
+         
+          // Cloudinary document reference (internal use)
           verificationDocumentUrl:
             uploadedDocument.secure_url,
 
@@ -835,6 +938,17 @@ export class ProfessionalsService {
 
           verificationDocumentMimeType:
             verificationDocument.mimetype,
+
+          // Secure Cloudinary metadata
+          verificationDocumentPublicId:
+            uploadedDocument.public_id,
+
+          verificationDocumentResourceType:
+            uploadedDocument.resource_type,
+
+          verificationDocumentFormat:
+            uploadedDocument.format ?? null,
+
 
           rating: 0,
           reviewsCount: 0,

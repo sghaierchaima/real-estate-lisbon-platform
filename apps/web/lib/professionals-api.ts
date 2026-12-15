@@ -1,4 +1,5 @@
 import { apiFetch } from "./api";
+import { clearSession } from "./session";
 
 export type ProfessionalType =
   | "MORTGAGE_BROKER"
@@ -95,6 +96,57 @@ export function getProfessionalById(
     },
   );
 }
+
+
+export async function downloadProfessionalVerification(
+  token: string,
+  id: string,
+): Promise<Blob> {
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://localhost:3001";
+
+  const response = await fetch(
+    `${API_URL}/professionals/${encodeURIComponent(id)}/verification-document`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    },
+  );
+
+  if (response.status === 401) {
+    clearSession();
+    window.location.replace(
+      "/login?reason=session-expired",
+    );
+    throw new Error("Session expired.");
+  }
+
+  if (response.status === 403) {
+    throw new Error(
+      "You are not authorized to access this document.",
+    );
+  }
+
+  if (response.status === 404) {
+    throw new Error(
+      "Secure verification document is unavailable.",
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      "Unable to download the verification document.",
+    );
+  }
+
+  return response.blob();
+}
+
+
 
 export function approveProfessional(token: string, id: string) {
   return apiFetch<Professional>(`/professionals/${id}/approve`, {

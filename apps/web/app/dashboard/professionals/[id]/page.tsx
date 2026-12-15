@@ -8,7 +8,7 @@ import {
   BriefcaseBusiness,
   Building2,
   CheckCircle2,
-  ExternalLink,
+  Download,
   FileText,
   ImageIcon,
   Languages,
@@ -28,6 +28,7 @@ import {
   approveProfessional,
   getProfessionalById,
   rejectProfessional,
+  downloadProfessionalVerification,
   type Professional,
 } from "@/lib/professionals-api";
 import { getStoredUser, getToken } from "@/lib/session";
@@ -97,6 +98,8 @@ export default function ProfessionalDetailsPage() {
 
   const [loading, setLoading] =
     useState(true);
+  const [downloadingDocument, setDownloadingDocument] =
+    useState(false);
 
   const [processing, setProcessing] =
     useState<"approve" | "reject" | null>(
@@ -205,13 +208,70 @@ export default function ProfessionalDetailsPage() {
         .join(", ") || "-"
     );
   }, [professional]);
-  const verificationDocumentUrl =
-  professional?.verificationDocumentUrl
-    ? getAssetUrl(
-        professional.verificationDocumentUrl,
-        "",
-      )
-    : "";
+
+  const hasVerificationDocument = Boolean(
+    professional?.verificationDocumentName,
+  );
+
+  async function handleDownloadVerificationDocument() {
+    if (!professional || downloadingDocument) {
+      return;
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
+    try {
+      setDownloadingDocument(true);
+
+      const blob =
+        await downloadProfessionalVerification(
+          token,
+          professional.id,
+        );
+
+      const objectUrl = URL.createObjectURL(blob);
+
+      const extension =
+        blob.type === "application/pdf"
+          ? ".pdf"
+          : blob.type === "image/png"
+            ? ".png"
+            : blob.type === "image/jpeg"
+              ? ".jpg"
+              : "";
+
+      const link = document.createElement("a");
+
+      link.href = objectUrl;
+      link.download =
+        `verification-document${extension}`;
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 30000);
+
+    } catch (error) {
+      toast.error(
+        "Unable to download document",
+        error instanceof Error
+          ? error.message
+          : "An unexpected error occurred.",
+      );
+    } finally {
+      setDownloadingDocument(false);
+    }
+  }
+
+
 
   async function handleApprove() {
     if (!professional) {
@@ -317,446 +377,451 @@ export default function ProfessionalDetailsPage() {
   return (
     <>
       <div className="space-y-8">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/dashboard/professionals"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#667085] transition hover:text-[#1B365D]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to professionals
-          </Link>
-
-          <h1 className="mt-5 text-[42px] font-semibold leading-none tracking-[-0.03em] text-[#0F2340] md:text-[52px]">
-            Professional Details
-          </h1>
-
-          <p className="mt-3 text-[18px] text-[#667085]">
-            Review profile information,
-            verification status and activity.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-  {professional.verificationStatus ===
-    "PENDING" && (
-    <>
-      <button
-        type="button"
-        onClick={handleApprove}
-        disabled={processing !== null}
-        className="inline-flex h-12 items-center gap-2 rounded-xl bg-[#1B365D] px-5 font-semibold text-white transition hover:bg-[#10284D] disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <CheckCircle2 className="h-5 w-5" />
-
-        {processing === "approve"
-          ? "Approving..."
-          : "Approve"}
-      </button>
-
-      <button
-        type="button"
-        onClick={
-          requestRejectProfessional
-        }
-        disabled={processing !== null}
-        className="inline-flex h-12 items-center gap-2 rounded-xl border border-red-200 bg-white px-5 font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <XCircle className="h-5 w-5" />
-
-        {processing === "reject"
-          ? "Rejecting..."
-          : "Reject"}
-      </button>
-    </>
-  )}
-</div>
-      </div>
-
-      <section className="overflow-hidden rounded-[30px] border border-[#E4E7EC] bg-white shadow-[0_8px_28px_rgba(15,35,64,0.05)]">
-        <div className="bg-[linear-gradient(135deg,#1B365D,#0F2340)] px-7 py-10 text-white md:px-10">
-          <div className="flex flex-col gap-6 md:flex-row md:items-center">
-            {professional.user.avatarUrl ? (
-  <img
-    src={getAssetUrl(
-      professional.user.avatarUrl,
-      "/images/default-avatar.png",
-    )}
-    alt={
-      professional.user.fullName ||
-      "Professional"
-    }
-    className="h-28 w-28 rounded-full border-4 border-white/20 object-cover"
-    onError={(event) => {
-      event.currentTarget.onerror = null;
-      event.currentTarget.src =
-        "/images/default-avatar.png";
-    }}
-  />
-) : (
-              <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border-4 border-white/20 bg-[linear-gradient(135deg,#475467,#C9A227)] text-4xl font-semibold">
-                {getInitial(
-                  professional.user.fullName,
-                  professional.user.email,
-                )}
-              </div>
-            )}
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-3xl font-semibold">
-                  {professional.user.fullName ||
-                    "Unnamed professional"}
-                </h2>
-
-                <span
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyle(
-                    professional.verificationStatus,
-                  )}`}
-                >
-                  {professional.verificationStatus}
-                </span>
-              </div>
-
-              <p className="mt-2 text-lg text-white/80">
-                {formatProfessionalType(
-                  professional.professionalType,
-                )}
-              </p>
-
-              <p className="mt-1 text-white/65">
-                {professional.companyName ||
-                  "Independent professional"}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-0 md:grid-cols-2 xl:grid-cols-4">
-          <InfoMetric
-            icon={Star}
-            label="Rating"
-            value={`${professional.rating.toFixed(
-              1,
-            )} / 5`}
-          />
-
-          <InfoMetric
-            icon={Users}
-            label="Clients"
-            value={String(
-              professional.clientsCount,
-            )}
-          />
-
-          <InfoMetric
-            icon={ShieldCheck}
-            label="Profile completion"
-            value={`${professional.profileCompletion}%`}
-          />
-
-          <InfoMetric
-            icon={Building2}
-            label="Properties"
-            value={String(
-              professional.properties?.length ??
-                0,
-            )}
-          />
-        </div>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-        <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
-          <div className="flex items-center gap-3">
-            <UserRound className="h-6 w-6 text-[#1B365D]" />
-
-            <h2 className="text-2xl font-semibold text-[#0F2340]">
-              Professional profile
-            </h2>
-          </div>
-
-          <div className="mt-7 grid gap-6 sm:grid-cols-2">
-            <DetailItem
-              icon={BriefcaseBusiness}
-              label="Professional type"
-              value={formatProfessionalType(
-                professional.professionalType,
-              )}
-            />
-
-            <DetailItem
-              icon={Building2}
-              label="Company"
-              value={
-                professional.companyName ||
-                "Independent professional"
-              }
-            />
-
-            <DetailItem
-              icon={Star}
-              label="Reviews"
-              value={`${professional.reviewsCount} reviews`}
-            />
-
-            <DetailItem
-              icon={ShieldCheck}
-              label="Created"
-              value={formatDate(
-                professional.createdAt,
-              )}
-            />
-          </div>
-
-          <div className="mt-8 border-t border-[#EAECF0] pt-7">
-            <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#667085]">
-              Biography
-            </p>
-
-            <p className="mt-3 whitespace-pre-line leading-7 text-[#475467]">
-              {professional.bio ||
-                "No biography has been provided."}
-            </p>
-          </div>
-
-          <div className="mt-8 border-t border-[#EAECF0] pt-7">
-            <div className="flex items-center gap-2">
-              <Languages className="h-5 w-5 text-[#1B365D]" />
-
-              <p className="font-semibold text-[#0F2340]">
-                Languages
-              </p>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {professional.languages.length >
-              0 ? (
-                professional.languages.map(
-                  (language) => (
-                    <span
-                      key={language}
-                      className="rounded-full bg-[#EEF3F8] px-4 py-2 text-sm font-semibold text-[#1B365D]"
-                    >
-                      {language}
-                    </span>
-                  ),
-                )
-              ) : (
-                <p className="text-[#667085]">
-                  No languages provided.
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
-          <div className="flex items-center gap-3">
-            <Mail className="h-6 w-6 text-[#1B365D]" />
-
-            <h2 className="text-2xl font-semibold text-[#0F2340]">
-              Contact information
-            </h2>
-          </div>
-
-          <div className="mt-7 space-y-5">
-            <ContactItem
-              icon={Mail}
-              label="Email"
-              value={professional.user.email}
-              href={`mailto:${professional.user.email}`}
-            />
-
-            <ContactItem
-              icon={Phone}
-              label="Phone"
-              value={
-                professional.user.phone ||
-                "Not provided"
-              }
-              href={
-                professional.user.phone
-                  ? `tel:${professional.user.phone}`
-                  : undefined
-              }
-            />
-
-            <ContactItem
-              icon={MapPin}
-              label="Location"
-              value={location}
-            />
-          </div>
-
-          <a
-            href={`mailto:${professional.user.email}`}
-            className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-5 font-semibold text-white transition hover:bg-[#10284D]"
-          >
-            <Mail className="h-5 w-5" />
-            Email professional
-          </a>
-        </section>
-      </div>
-      <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
-  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-    <div className="flex items-start gap-3">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EEF3F8] text-[#1B365D]">
-        <ShieldCheck className="h-6 w-6" />
-      </div>
-
-      <div>
-        <h2 className="text-2xl font-semibold text-[#0F2340]">
-          Professional Verification
-        </h2>
-
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#667085]">
-          Verification document submitted by
-          this applicant as proof of professional
-          activity.
-        </p>
-      </div>
-    </div>
-
-    <span
-      className={`w-fit rounded-full border px-3 py-1 text-xs font-semibold ${statusStyle(
-        professional.verificationStatus,
-      )}`}
-    >
-      {professional.verificationStatus}
-    </span>
-  </div>
-
-  {verificationDocumentUrl ? (
-    <div className="mt-7">
-      <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#1B365D] shadow-sm">
-              {professional.verificationDocumentMimeType?.startsWith(
-                "image/",
-              ) ? (
-                <ImageIcon className="h-6 w-6" />
-              ) : (
-                <FileText className="h-6 w-6" />
-              )}
-            </div>
+          <div>
+            <Link
+              href="/dashboard/professionals"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#667085] transition hover:text-[#1B365D]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to professionals
+            </Link>
 
-            <div className="min-w-0">
-              <p className="break-all font-semibold text-[#0F2340]">
-                {professional.verificationDocumentName ||
-                  "Verification document"}
-              </p>
+            <h1 className="mt-5 text-[42px] font-semibold leading-none tracking-[-0.03em] text-[#0F2340] md:text-[52px]">
+              Professional Details
+            </h1>
 
-              <p className="mt-1 text-sm text-[#667085]">
-                {professional.verificationDocumentMimeType ||
-                  "Professional verification file"}
-              </p>
-            </div>
+            <p className="mt-3 text-[18px] text-[#667085]">
+              Review profile information,
+              verification status and activity.
+            </p>
           </div>
 
-          <a
-            href={verificationDocumentUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-5 text-sm font-semibold text-white transition hover:bg-[#10284D]"
-          >
-            <ExternalLink className="h-4 w-4" />
-            View Document
-          </a>
+          <div className="flex flex-wrap gap-3">
+            {professional.verificationStatus ===
+              "PENDING" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleApprove}
+                    disabled={processing !== null}
+                    className="inline-flex h-12 items-center gap-2 rounded-xl bg-[#1B365D] px-5 font-semibold text-white transition hover:bg-[#10284D] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-5 w-5" />
+
+                    {processing === "approve"
+                      ? "Approving..."
+                      : "Approve"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={
+                      requestRejectProfessional
+                    }
+                    disabled={processing !== null}
+                    className="inline-flex h-12 items-center gap-2 rounded-xl border border-red-200 bg-white px-5 font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <XCircle className="h-5 w-5" />
+
+                    {processing === "reject"
+                      ? "Rejecting..."
+                      : "Reject"}
+                  </button>
+                </>
+              )}
+          </div>
         </div>
-      </div>
 
-      <p className="mt-3 text-xs leading-5 text-[#667085]">
-        This document is private and is used
-        only for administrative verification.
-      </p>
-    </div>
-  ) : (
-    <div className="mt-7 rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-6">
-      <div className="flex items-start gap-3">
-        <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[#98A2B3]" />
-
-        <div>
-          <p className="font-semibold text-[#344054]">
-            No verification document
-          </p>
-
-          <p className="mt-1 text-sm leading-6 text-[#667085]">
-            No professional verification document
-            is associated with this application.
-          </p>
-        </div>
-      </div>
-    </div>
-  )}
-</section>
-
-      {professional.properties &&
-  professional.properties.length > 0 && (
-    <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
-      <div>
-        <h2 className="text-2xl font-semibold text-[#0F2340]">
-          Published properties
-        </h2>
-
-        <p className="mt-2 text-[#667085]">
-          Recent listings published by this professional.
-        </p>
-      </div>
-
-      <div className="mt-7 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {professional.properties.map((property) => {
-          const propertyImage = getAssetUrl(
-            property.imageUrls?.[0],
-            "/images/prop1.png",
-          );
-
-          return (
-            <Link
-              key={property.id}
-              href={`/dashboard/properties/${property.id}`}
-              className="group overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg"
-            >
-              <div className="aspect-[16/10] overflow-hidden bg-[#F2F4F7]">
+        <section className="overflow-hidden rounded-[30px] border border-[#E4E7EC] bg-white shadow-[0_8px_28px_rgba(15,35,64,0.05)]">
+          <div className="bg-[linear-gradient(135deg,#1B365D,#0F2340)] px-7 py-10 text-white md:px-10">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center">
+              {professional.user.avatarUrl ? (
                 <img
-                  src={propertyImage}
-                  alt={property.title}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  src={getAssetUrl(
+                    professional.user.avatarUrl,
+                    "/images/default-avatar.png",
+                  )}
+                  alt={
+                    professional.user.fullName ||
+                    "Professional"
+                  }
+                  className="h-28 w-28 rounded-full border-4 border-white/20 object-cover"
                   onError={(event) => {
                     event.currentTarget.onerror = null;
                     event.currentTarget.src =
-                      "/images/prop1.png";
+                      "/images/default-avatar.png";
                   }}
                 />
-              </div>
+              ) : (
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border-4 border-white/20 bg-[linear-gradient(135deg,#475467,#C9A227)] text-4xl font-semibold">
+                  {getInitial(
+                    professional.user.fullName,
+                    professional.user.email,
+                  )}
+                </div>
+              )}
 
-              <div className="p-5">
-                <h3 className="line-clamp-1 font-semibold text-[#0F2340]">
-                  {property.title}
-                </h3>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-3xl font-semibold">
+                    {professional.user.fullName ||
+                      "Unnamed professional"}
+                  </h2>
 
-                <p className="mt-2 flex items-center gap-2 text-sm text-[#667085]">
-                  <MapPin className="h-4 w-4 shrink-0" />
+                  <span
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusStyle(
+                      professional.verificationStatus,
+                    )}`}
+                  >
+                    {professional.verificationStatus}
+                  </span>
+                </div>
 
-                  {property.city ||
-                    property.location ||
-                    "Portugal"}
+                <p className="mt-2 text-lg text-white/80">
+                  {formatProfessionalType(
+                    professional.professionalType,
+                  )}
                 </p>
 
-                <p className="mt-4 text-lg font-semibold text-[#1B365D]">
-                  €{" "}
-                  {Number(
-                    property.price || 0,
-                  ).toLocaleString()}
+                <p className="mt-1 text-white/65">
+                  {professional.companyName ||
+                    "Independent professional"}
                 </p>
               </div>
-            </Link>
-          );
-        })}
-      </div>
-    </section>
-  )}
+            </div>
+          </div>
+
+          <div className="grid gap-0 md:grid-cols-2 xl:grid-cols-4">
+            <InfoMetric
+              icon={Star}
+              label="Rating"
+              value={`${professional.rating.toFixed(
+                1,
+              )} / 5`}
+            />
+
+            <InfoMetric
+              icon={Users}
+              label="Clients"
+              value={String(
+                professional.clientsCount,
+              )}
+            />
+
+            <InfoMetric
+              icon={ShieldCheck}
+              label="Profile completion"
+              value={`${professional.profileCompletion}%`}
+            />
+
+            <InfoMetric
+              icon={Building2}
+              label="Properties"
+              value={String(
+                professional.properties?.length ??
+                0,
+              )}
+            />
+          </div>
+        </section>
+
+        <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
+            <div className="flex items-center gap-3">
+              <UserRound className="h-6 w-6 text-[#1B365D]" />
+
+              <h2 className="text-2xl font-semibold text-[#0F2340]">
+                Professional profile
+              </h2>
+            </div>
+
+            <div className="mt-7 grid gap-6 sm:grid-cols-2">
+              <DetailItem
+                icon={BriefcaseBusiness}
+                label="Professional type"
+                value={formatProfessionalType(
+                  professional.professionalType,
+                )}
+              />
+
+              <DetailItem
+                icon={Building2}
+                label="Company"
+                value={
+                  professional.companyName ||
+                  "Independent professional"
+                }
+              />
+
+              <DetailItem
+                icon={Star}
+                label="Reviews"
+                value={`${professional.reviewsCount} reviews`}
+              />
+
+              <DetailItem
+                icon={ShieldCheck}
+                label="Created"
+                value={formatDate(
+                  professional.createdAt,
+                )}
+              />
+            </div>
+
+            <div className="mt-8 border-t border-[#EAECF0] pt-7">
+              <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#667085]">
+                Biography
+              </p>
+
+              <p className="mt-3 whitespace-pre-line leading-7 text-[#475467]">
+                {professional.bio ||
+                  "No biography has been provided."}
+              </p>
+            </div>
+
+            <div className="mt-8 border-t border-[#EAECF0] pt-7">
+              <div className="flex items-center gap-2">
+                <Languages className="h-5 w-5 text-[#1B365D]" />
+
+                <p className="font-semibold text-[#0F2340]">
+                  Languages
+                </p>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                {professional.languages.length >
+                  0 ? (
+                  professional.languages.map(
+                    (language) => (
+                      <span
+                        key={language}
+                        className="rounded-full bg-[#EEF3F8] px-4 py-2 text-sm font-semibold text-[#1B365D]"
+                      >
+                        {language}
+                      </span>
+                    ),
+                  )
+                ) : (
+                  <p className="text-[#667085]">
+                    No languages provided.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
+            <div className="flex items-center gap-3">
+              <Mail className="h-6 w-6 text-[#1B365D]" />
+
+              <h2 className="text-2xl font-semibold text-[#0F2340]">
+                Contact information
+              </h2>
+            </div>
+
+            <div className="mt-7 space-y-5">
+              <ContactItem
+                icon={Mail}
+                label="Email"
+                value={professional.user.email}
+                href={`mailto:${professional.user.email}`}
+              />
+
+              <ContactItem
+                icon={Phone}
+                label="Phone"
+                value={
+                  professional.user.phone ||
+                  "Not provided"
+                }
+                href={
+                  professional.user.phone
+                    ? `tel:${professional.user.phone}`
+                    : undefined
+                }
+              />
+
+              <ContactItem
+                icon={MapPin}
+                label="Location"
+                value={location}
+              />
+            </div>
+
+            <a
+              href={`mailto:${professional.user.email}`}
+              className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-5 font-semibold text-white transition hover:bg-[#10284D]"
+            >
+              <Mail className="h-5 w-5" />
+              Email professional
+            </a>
+          </section>
+        </div>
+        <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EEF3F8] text-[#1B365D]">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-semibold text-[#0F2340]">
+                  Professional Verification
+                </h2>
+
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-[#667085]">
+                  Verification document submitted by
+                  this applicant as proof of professional
+                  activity.
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`w-fit rounded-full border px-3 py-1 text-xs font-semibold ${statusStyle(
+                professional.verificationStatus,
+              )}`}
+            >
+              {professional.verificationStatus}
+            </span>
+          </div>
+
+          {hasVerificationDocument ? (
+            <div className="mt-7">
+              <div className="rounded-2xl border border-[#E4E7EC] bg-[#F8FAFC] p-5">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#1B365D] shadow-sm">
+                      {professional.verificationDocumentMimeType?.startsWith(
+                        "image/",
+                      ) ? (
+                        <ImageIcon className="h-6 w-6" />
+                      ) : (
+                        <FileText className="h-6 w-6" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="break-all font-semibold text-[#0F2340]">
+                        {professional.verificationDocumentName ||
+                          "Verification document"}
+                      </p>
+
+                      <p className="mt-1 text-sm text-[#667085]">
+                        {professional.verificationDocumentMimeType ||
+                          "Professional verification file"}
+                      </p>
+                    </div>
+                  </div>
+
+
+                  <button
+                    type="button"
+                    onClick={handleDownloadVerificationDocument}
+                    disabled={downloadingDocument}
+                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1B365D] px-5 text-sm font-semibold text-white transition hover:bg-[#10284D] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Download className="h-4 w-4" />
+
+                    {downloadingDocument
+                      ? "Downloading..."
+                      : "Download Document"}
+                  </button>
+
+                </div>
+              </div>
+
+              <p className="mt-3 text-xs leading-5 text-[#667085]">
+                This document is private and is used
+                only for administrative verification.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-7 rounded-2xl border border-dashed border-[#D0D5DD] bg-[#F9FAFB] p-6">
+              <div className="flex items-start gap-3">
+                <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[#98A2B3]" />
+
+                <div>
+                  <p className="font-semibold text-[#344054]">
+                    No verification document
+                  </p>
+
+                  <p className="mt-1 text-sm leading-6 text-[#667085]">
+                    No professional verification document
+                    is associated with this application.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {professional.properties &&
+          professional.properties.length > 0 && (
+            <section className="rounded-[28px] border border-[#E4E7EC] bg-white p-7 shadow-sm">
+              <div>
+                <h2 className="text-2xl font-semibold text-[#0F2340]">
+                  Published properties
+                </h2>
+
+                <p className="mt-2 text-[#667085]">
+                  Recent listings published by this professional.
+                </p>
+              </div>
+
+              <div className="mt-7 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                {professional.properties.map((property) => {
+                  const propertyImage = getAssetUrl(
+                    property.imageUrls?.[0],
+                    "/images/prop1.png",
+                  );
+
+                  return (
+                    <Link
+                      key={property.id}
+                      href={`/dashboard/properties/${property.id}`}
+                      className="group overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                    >
+                      <div className="aspect-[16/10] overflow-hidden bg-[#F2F4F7]">
+                        <img
+                          src={propertyImage}
+                          alt={property.title}
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src =
+                              "/images/prop1.png";
+                          }}
+                        />
+                      </div>
+
+                      <div className="p-5">
+                        <h3 className="line-clamp-1 font-semibold text-[#0F2340]">
+                          {property.title}
+                        </h3>
+
+                        <p className="mt-2 flex items-center gap-2 text-sm text-[#667085]">
+                          <MapPin className="h-4 w-4 shrink-0" />
+
+                          {property.city ||
+                            property.location ||
+                            "Portugal"}
+                        </p>
+
+                        <p className="mt-4 text-lg font-semibold text-[#1B365D]">
+                          €{" "}
+                          {Number(
+                            property.price || 0,
+                          ).toLocaleString()}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
       </div>
 
       {showRejectModal && (
@@ -768,7 +833,7 @@ export default function ProfessionalDetailsPage() {
           onMouseDown={(event) => {
             if (
               event.target ===
-                event.currentTarget &&
+              event.currentTarget &&
               !rejectingProfessional
             ) {
               setShowRejectModal(false);

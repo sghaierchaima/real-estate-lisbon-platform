@@ -157,19 +157,26 @@ async function bootstrap() {
    * https://backend-domain.up.railway.app/
    * uploads/properties/property.webp
    */
-  app.use(
-    '/uploads',
-    express.static(
-      uploadsRoot,
-      {
-        maxAge:
-          '7d',
+  
+  // Expose only authorized public asset folders.
+  const publicUploadFolders = [
+    'properties',
+    'avatars',
+    'stories',
+  ];
 
-        index:
-          false,
-      },
-    ),
-  );
+  for (const folder of publicUploadFolders) {
+    app.use(
+      `/uploads/${folder}`,
+      express.static(
+        join(uploadsRoot, folder),
+        {
+          maxAge: '7d',
+          index: false,
+        },
+      ),
+    );
+  }
 
   // ============================================================
   // CORS
