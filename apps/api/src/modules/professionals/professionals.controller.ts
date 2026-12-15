@@ -11,6 +11,8 @@ import {
   UploadedFile,
   UseGuards,
   UseInterceptors,
+  Header,
+StreamableFile,
 } from '@nestjs/common';
 
 import {
@@ -85,6 +87,26 @@ getMyApplication(
   findOne(@Param('id') id: string) {
     return this.professionalsService.findOne(id);
   }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @Get(':id/verification-document')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async getVerificationDocument(
+    @Param('id') id: string,
+  ): Promise<StreamableFile> {
+    const document =
+      await this.professionalsService
+        .getVerificationDocument(id);
+
+    return new StreamableFile(document.buffer, {
+      type: document.mimeType,
+      disposition: 'attachment',
+      length: document.buffer.length,
+    });
+  }
+
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)

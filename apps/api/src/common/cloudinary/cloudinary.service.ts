@@ -1,6 +1,7 @@
 import {
   Injectable,
   InternalServerErrorException,
+  BadGatewayException,
 } from '@nestjs/common';
 import {
   UploadApiErrorResponse,
@@ -78,61 +79,122 @@ export class CloudinaryService {
     });
   }
 
+  
   uploadProfessionalVerification(
-  file: Express.Multer.File,
-): Promise<UploadApiResponse> {
-  if (!file?.buffer) {
-    throw new InternalServerErrorException(
-      'The verification document buffer is missing.',
-    );
+    file: Express.Multer.File,
+  ): Promise<UploadApiResponse> {
+    if (!file?.buffer) {
+      throw new InternalServerErrorException(
+        'The verification document buffer is missing.',
+      );
+    }
+
+    return new Promise((resolve, reject) => {
+      const uploadStream =
+        cloudinary.uploader.upload_stream(
+          {
+            folder:
+              'real-estate-lisbon/professional-verifications',
+
+            resource_type: 'auto',
+
+            // Restrict access to professional documents
+            type: 'authenticated',
+
+            use_filename: false,
+            unique_filename: true,
+            overwrite: false,
+          },
+
+          (
+            error:
+              | UploadApiErrorResponse
+              | undefined,
+
+            result:
+              | UploadApiResponse
+              | undefined,
+          ) => {
+            if (error) {
+              reject(
+                new InternalServerErrorException(
+                  `Cloudinary verification upload failed: ${error.message}`,
+                ),
+              );
+              return;
+            }
+
+            if (!result) {
+              reject(
+                new InternalServerErrorException(
+                  'Cloudinary returned no verification upload result.',
+                ),
+              );
+              return;
+            }
+
+            resolve(result);
+          },
+        );
+
+      uploadStream.end(file.buffer);
+    });
   }
 
-  return new Promise((resolve, reject) => {
-    const uploadStream =
-      cloudinary.uploader.upload_stream(
-        {
-          folder:
-            'real-estate-lisbon/professional-verifications',
 
-          resource_type: 'auto',
 
-          use_filename: true,
-          unique_filename: true,
-          overwrite: false,
-        },
+  async downloadProfessionalVerification(
+    publicId: string,
+    resourceType: string,
+    format: string | null,
+  ): Promise<Buffer> {
+    if (
+      !publicId ||
+      !['image', 'raw'].includes(resourceType)
+    ) {
+      throw new InternalServerErrorException(
+        'Invalid verification document reference.',
+      );
+    }
 
-        (
-          error:
-            | UploadApiErrorResponse
-            | undefined,
+    const signedUrl = cloudinary.url(publicId, {
+      resource_type: resourceType,
+      type: 'authenticated',
+      sign_url: true,
+      secure: true,
 
-          result:
-            | UploadApiResponse
-            | undefined,
-        ) => {
-          if (error) {
-            reject(
-              new InternalServerErrorException(
-                `Cloudinary verification upload failed: ${error.message}`,
-              ),
-            );
-            return;
-          }
+      ...(resourceType !== 'raw' && format
+        ? { format }
+        : {}),
+    });
 
-          if (!result) {
-            reject(
-              new InternalServerErrorException(
-                'Cloudinary returned no verification upload result.',
-              ),
-            );
-            return;
-          }
+    try {
+      const response = await fetch(signedUrl, {
+        signal: AbortSignal.timeout(15000),
+        redirect: 'error',
+      });
 
-          resolve(result);
-        },
+      if (!response.ok) {
+        throw new Error('Cloudinary download failed');
+      }
+
+      const buffer = Buffer.from(
+        await response.arrayBuffer(),
       );
 
-    uploadStream.end(file.buffer);
-  });
-}
+      if (
+        buffer.length === 0 ||
+        buffer.length > 5 * 1024 * 1024
+      ) {
+        throw new Error('Invalid document size');
+      }
+
+      return buffer;
+    } catch {
+      throw new BadGatewayException(
+        'Unable to retrieve the verification document.',
+      );
+    }
+  }
+
 }
