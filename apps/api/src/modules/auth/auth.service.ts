@@ -71,6 +71,7 @@ export class AuthService {
         role: true,
         avatarUrl: true,
         createdAt: true,
+        sessionVersion: true,
       },
     });
 
@@ -78,11 +79,7 @@ export class AuthService {
     .updateUserScore(user.id);
 
   const accessToken =
-    this.generateToken(
-      user.id,
-      user.email,
-      user.role,
-    );
+    this.generateToken(user.id, user.email, user.role, user.sessionVersion)
 
   return {
     message:
@@ -107,7 +104,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const accessToken = this.generateToken(user.id, user.email, user.role);
+    const accessToken = this.generateToken(user.id, user.email, user.role, user.sessionVersion)
 
     return {
       message: 'Logged in successfully',
@@ -212,11 +209,7 @@ export class AuthService {
 }
 
   const accessToken =
-    this.generateToken(
-      user.id,
-      user.email,
-      user.role,
-    );
+    this.generateToken(user.id, user.email, user.role, user.sessionVersion)
 
   await this.auditService.log({
     userId: user.id,
@@ -494,30 +487,38 @@ async resetPassword(dto: ResetPasswordDto) {
 
   const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
-  await this.prisma.user.update({
+  await this.prisma.$transaction(async (tx) => {
+  const now = new Date();
+
+  const { count } = await tx.passwordResetToken.updateMany({
+    where: {
+      id: resetToken.id,
+      usedAt: null,
+      expiresAt: { gt: now },
+    },
+    data: { usedAt: now },
+  });
+
+  if (count !== 1) {
+    throw new BadRequestException('Invalid or expired reset token');
+  }
+
+  await tx.user.update({
     where: { id: resetToken.userId },
     data: {
       password: hashedPassword,
+      sessionVersion: { increment: 1 },
     },
   });
 
-  await this.prisma.passwordResetToken.deleteMany({
-  where: {
-    userId: resetToken.userId,
-    id: {
-      not: resetToken.id,
+  await tx.passwordResetToken.deleteMany({
+    where: {
+      userId: resetToken.userId,
+      id: { not: resetToken.id },
+      usedAt: null,
     },
-    usedAt: null,
-  },
+  });
 });
-
-  await this.prisma.passwordResetToken.update({
-    where: { id: resetToken.id },
-    data: {
-      usedAt: new Date(),
-    },
-  });
-
   await this.auditService.log({
     userId: resetToken.userId,
     userRole: resetToken.user.role,
@@ -532,11 +533,17 @@ async resetPassword(dto: ResetPasswordDto) {
   };
 }
 
-  private generateToken(userId: string, email: string, role: Role) {
-    return this.jwtService.sign({
-      sub: userId,
-      email,
-      role,
-    });
-  }
+  private generateToken(
+  userId: string,
+  email: string,
+  role: Role,
+  sessionVersion: number,
+) {
+  return this.jwtService.sign({
+    sub: userId,
+    email,
+    role,
+    sessionVersion,
+  });
+}
 }
