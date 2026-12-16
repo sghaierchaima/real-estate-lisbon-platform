@@ -226,7 +226,8 @@ describe(
           {
 
             uploadProfessionalVerification: jest.fn().mockResolvedValue({
-              secure_url: 'https://example.com/test-verification.pdf',
+              secure_url:
+  'https://res.cloudinary.com/demo/image/authenticated/s--TEST1234--/v123/test-verification.pdf',
               public_id: 'test-verification-document',
               resource_type: 'image',
               format: 'pdf',
@@ -1616,6 +1617,8 @@ describe(
 
                     companyName:
                       'Lisbon Realty',
+                    verificationDocumentUrl:
+                      'https://res.cloudinary.com/demo/image/authenticated/v123/test-verification.pdf',
 
                     bio:
                       'Professional property specialist',
