@@ -930,7 +930,10 @@ include: {
          
           // Cloudinary document reference (internal use)
           verificationDocumentUrl:
-            uploadedDocument.secure_url,
+  uploadedDocument.secure_url.replace(
+    /\/authenticated\/s--[^/]+--\//,
+    '/authenticated/',
+  ),
 
           // Original file information
           verificationDocumentName:
