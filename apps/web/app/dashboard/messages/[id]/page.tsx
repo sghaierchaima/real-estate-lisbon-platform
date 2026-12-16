@@ -35,7 +35,8 @@ import {
   getStoredUser,
   getToken,
 } from "@/lib/session";
-import { socket } from "@/lib/socket";
+import { createChatSocket } from "@/lib/socket";
+
 import { useToast } from "@/components/ui/ToastProvider";
 
 const MAX_MESSAGE_LENGTH = 1000;
@@ -333,16 +334,27 @@ window.dispatchEvent(
     if (!roomId) {
       return;
     }
-
+const socket = createChatSocket();
     function handleConnect() {
-      setConnectionStatus(
-        "connected",
-      );
+  setConnectionStatus("connecting");
 
-      socket.emit("joinRoom", {
-        roomId,
-      });
+  socket.timeout(5000).emit(
+    "joinRoom",
+    { roomId },
+    (
+      error: Error | null,
+      response?: { ok: boolean }
+    ) => {
+      if (!socket.connected) return;
+
+      setConnectionStatus(
+        !error && response?.ok === true
+          ? "connected"
+          : "disconnected"
+      );
     }
+  );
+}
 
     function handleDisconnect() {
       setConnectionStatus(
@@ -407,6 +419,7 @@ window.dispatchEvent(
       "newMessage",
       handleNewMessage,
     );
+    socket.on("connect_error", handleDisconnect);
 
     if (!socket.connected) {
       setConnectionStatus(
@@ -433,6 +446,8 @@ window.dispatchEvent(
         "newMessage",
         handleNewMessage,
       );
+      socket.off("connect_error", handleDisconnect);
+socket.disconnect();
 
       /*
        * On ne déconnecte pas forcément le socket global,

@@ -1,35 +1,23 @@
-import {
-  io,
-} from "socket.io-client";
+import { io } from "socket.io-client";
+import { API_URL } from "./api";
+import { getToken } from "./session";
 
-import {
-  API_URL,
-} from "./api";
+export function createChatSocket() {
+  return io(API_URL, {
+    autoConnect: false,
+    forceNew: true,
+    transports: ["websocket"],
 
-export const socket =
-  io(
-    API_URL,
-    {
-      autoConnect:
-        false,
-
-      transports: [
-        "websocket",
-      ],
-
-      reconnection:
-        true,
-
-      reconnectionAttempts:
-        10,
-
-      reconnectionDelay:
-        1000,
-
-      reconnectionDelayMax:
-        5000,
-
-      timeout:
-        10000,
+    auth: (callback) => {
+      getToken()
+        .then((token) => callback({ token }))
+        .catch(() => callback({ token: null }));
     },
-  );
+
+    reconnection: true,
+    reconnectionAttempts: 10,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+    timeout: 10000,
+  });
+}
