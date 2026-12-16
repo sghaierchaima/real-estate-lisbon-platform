@@ -56,7 +56,7 @@ import {
 } from "@/lib/session";
 
 import {
-  socket,
+  createChatSocket,
 } from "@/lib/socket";
 
 // ============================================================
@@ -465,18 +465,28 @@ export default function ChatRoomScreen() {
       return;
     }
 
-    function handleConnect() {
-      setConnectionStatus(
-        "connected",
-      );
+    const socket = createChatSocket();
 
-      socket.emit(
-        "joinRoom",
-        {
-          roomId,
-        },
+function handleConnect() {
+  setConnectionStatus("connecting");
+
+  socket.timeout(5000).emit(
+    "joinRoom",
+    { roomId },
+    (
+      error: Error | null,
+      response?: { ok: boolean }
+    ) => {
+      if (!socket.connected) return;
+
+      setConnectionStatus(
+        !error && response?.ok === true
+          ? "connected"
+          : "disconnected"
       );
     }
+  );
+}
 
     function handleDisconnect() {
       setConnectionStatus(
@@ -557,6 +567,7 @@ export default function ChatRoomScreen() {
       "newMessage",
       handleNewMessage,
     );
+    socket.on("connect_error", handleDisconnect);
 
     if (
       !socket.connected
@@ -571,21 +582,12 @@ export default function ChatRoomScreen() {
     }
 
     return () => {
-      socket.off(
-        "connect",
-        handleConnect,
-      );
-
-      socket.off(
-        "disconnect",
-        handleDisconnect,
-      );
-
-      socket.off(
-        "newMessage",
-        handleNewMessage,
-      );
-    };
+  socket.off("connect", handleConnect);
+  socket.off("disconnect", handleDisconnect);
+  socket.off("newMessage", handleNewMessage);
+  socket.off("connect_error", handleDisconnect);
+  socket.disconnect();
+};
   }, [
     roomId,
     user,

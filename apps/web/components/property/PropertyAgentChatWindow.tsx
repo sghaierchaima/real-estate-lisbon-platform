@@ -34,7 +34,7 @@ import {
   getToken,
 } from "@/lib/session";
 
-import { socket } from "@/lib/socket";
+import { createChatSocket } from "@/lib/socket";
 import { useToast } from "@/components/ui/ToastProvider";
 
 const MAX_MESSAGE_LENGTH = 1000;
@@ -236,13 +236,28 @@ export default function PropertyAgentChatWindow({
       return;
     }
 
-    function handleConnect() {
-      setConnectionStatus("connected");
+    const socket = createChatSocket();
 
-      socket.emit("joinRoom", {
-        roomId,
-      });
+function handleConnect() {
+  setConnectionStatus("connecting");
+
+  socket.timeout(5000).emit(
+    "joinRoom",
+    { roomId },
+    (
+      error: Error | null,
+      response?: { ok: boolean }
+    ) => {
+      if (!socket.connected) return;
+
+      setConnectionStatus(
+        !error && response?.ok === true
+          ? "connected"
+          : "disconnected"
+      );
     }
+  );
+}
 
     function handleDisconnect() {
       setConnectionStatus(
@@ -320,6 +335,7 @@ export default function PropertyAgentChatWindow({
       "newMessage",
       handleNewMessage,
     );
+    socket.on("connect_error", handleDisconnect);
 
     if (!socket.connected) {
       setConnectionStatus(
@@ -332,20 +348,12 @@ export default function PropertyAgentChatWindow({
     }
 
     return () => {
-      socket.off(
-        "connect",
-        handleConnect,
-      );
+  socket.off("connect", handleConnect);
+  socket.off("disconnect", handleDisconnect);
+  socket.off("newMessage", handleNewMessage);
+  socket.off("connect_error", handleDisconnect);
+  socket.disconnect();
 
-      socket.off(
-        "disconnect",
-        handleDisconnect,
-      );
-
-      socket.off(
-        "newMessage",
-        handleNewMessage,
-      );
     };
   }, [roomId, user?.id]);
 
