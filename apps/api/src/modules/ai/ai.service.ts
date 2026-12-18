@@ -474,6 +474,30 @@ if (
 ) {
   ({ minArea, maxArea } = explicitArea);
 }
+// Prevent surface values from generating unsupported budgets.
+const budgetEvidenceText = text
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(
+    /\d+(?:[.,]\d+)?\s*(?:m²|m2|sqm|sq\.?\s*m|square\s+(?:meters?|metres?))/g,
+    ' ',
+  );
+
+const hasBudgetEvidence =
+  /€|\b(?:euros?|eur|budget|prix|price|cost|cout|orcamento|preco|valor|montant)\b|\d\s*(?:k|m|mil|mille|thousand|millions?|milhao|milhoes)\b/i
+    .test(budgetEvidenceText);
+
+if (
+  (explicitArea.minArea !== null ||
+    explicitArea.maxArea !== null) &&
+  explicitBudget.minBudget === null &&
+  explicitBudget.maxBudget === null &&
+  !hasBudgetEvidence
+) {
+  minBudget = null;
+  maxBudget = null;
+}
 
     if (
       (minBudget !== null &&

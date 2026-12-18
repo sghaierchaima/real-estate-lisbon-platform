@@ -180,6 +180,8 @@ describe('N03 - Property search extraction validation', () => {
   mockExtraction({
     minArea: 50000,
     maxArea: 95000,
+    minBudget: null,
+    maxBudget: 95000,
   });
 
   const result = await service.extractPropertySearch({
@@ -189,6 +191,8 @@ describe('N03 - Property search extraction validation', () => {
   expect(result).toMatchObject({
     minArea: null,
     maxArea: 95,
+    minBudget: null,
+    maxBudget: null,
   });
 });
 
@@ -196,6 +200,8 @@ it('corrects an explicit surface range', async () => {
   mockExtraction({
     minArea: 90000,
     maxArea: 140000,
+    minBudget: 90000,
+maxBudget: 140000,
   });
 
   const result = await service.extractPropertySearch({
@@ -205,8 +211,29 @@ it('corrects an explicit surface range', async () => {
   expect(result).toMatchObject({
     minArea: 90,
     maxArea: 140,
+    minBudget: null,
+    maxBudget: null,
   });
 });
+  it('preserves an explicit budget alongside a surface constraint', async () => {
+    mockExtraction({
+      minArea: 50000,
+      maxArea: 95000,
+      minBudget: null,
+      maxBudget: 95000,
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText: 'Appartement à Lisbonne, budget maximum 250 000 euros, au maximum 95 m².',
+    });
+
+    expect(result).toMatchObject({
+      minArea: null,
+      maxArea: 95,
+      minBudget: null,
+      maxBudget: 250000,
+    });
+  });
   it.each([
     [
       'Appartement à Lisbonne pour un investissement locatif.',
