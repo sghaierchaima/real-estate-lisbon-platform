@@ -613,7 +613,7 @@ if (
       maxBudget !== null ? String(maxBudget) : '';
 
     const propertyType = rawType;
-    const goal = rawGoal;
+    const goal = this.extractGoal(text);
 
     const data = {
       location,
