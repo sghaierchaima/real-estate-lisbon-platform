@@ -45,14 +45,14 @@ describe('N03 - Property search extraction validation', () => {
     } as Response);
   }
 
-  it('A - removes invented garden and swimming pool', async () => {
+  it('A - removes invented amenities and corrects the minimum surface', async () => {
     mockExtraction({
       location: 'Oeiras',
       propertyType: 'house',
       bedrooms: '3',
       minBudget: 300000,
       maxBudget: 550000,
-      minArea: 110,
+      minArea: 110000,
       mustHave: ['Garden', 'Swimming pool'],
     });
 
@@ -172,4 +172,37 @@ describe('N03 - Property search extraction validation', () => {
 
     expect(result.mustHave).not.toContain('Parking');
   });
+
+
+  it('corrects an explicit maximum surface', async () => {
+  mockExtraction({
+    minArea: 50000,
+    maxArea: 95000,
+  });
+
+  const result = await service.extractPropertySearch({
+    searchText: 'Appartement à Lisbonne, au maximum 95 m².',
+  });
+
+  expect(result).toMatchObject({
+    minArea: null,
+    maxArea: 95,
+  });
+});
+
+it('corrects an explicit surface range', async () => {
+  mockExtraction({
+    minArea: 90000,
+    maxArea: 140000,
+  });
+
+  const result = await service.extractPropertySearch({
+    searchText: 'Appartement à Lisbonne, entre 90 et 140 m².',
+  });
+
+  expect(result).toMatchObject({
+    minArea: 90,
+    maxArea: 140,
+  });
+});
 });
