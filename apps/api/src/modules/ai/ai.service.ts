@@ -38,12 +38,90 @@ export class AiService {
     if (!text) {
       throw new BadRequestException('Search text is required');
     }
-
     if (text.length > 2000) {
       throw new BadRequestException('Search text is too long');
     }
 
+    const normalizedText = text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    const area = this.extractArea(normalizedText);
+    const budget = this.extractBudgetRange(normalizedText);
+
+    const hasPropertyCriteria =
+      this.extractPropertyType(normalizedText) !== '' ||
+      this.extractBedrooms(normalizedText) !== '' ||
+      this.extractBathrooms(normalizedText) !== '' ||
+      this.extractLocation(normalizedText) !== 'Portugal' ||
+      this.extractMustHave(normalizedText).length > 0 ||
+      area.minArea !== null ||
+      area.maxArea !== null ||
+      budget.minBudget !== null ||
+      budget.maxBudget !== null ||
+      /\b(?:property|properties|real estate|housing|immobilier|immobiliere|logement|imovel|imoveis|habitacao)\b/i.test(normalizedText);
+
+    if (!hasPropertyCriteria) {
+      throw new BadRequestException(
+        'Please specify your property search criteria, such as location, property type or budget.',
+      );
+    }
+
+    const alternativeLocations = normalizedText
+      .split(/\s+(?:or|ou)\s+/i)
+      .map((part) => this.extractLocation(part))
+      .filter((location) => location !== 'Portugal');
+
+    const hasLocationAlternatives =
+      new Set(alternativeLocations).size > 1;
+
+    const hasBedroomAlternatives =
+      /\b\d{1,2}\s+(?:or|ou)\s+\d{1,2}\s*(?:bedrooms?|beds?|chambres?|quartos?)\b/i
+        .test(normalizedText);
+
+    if (hasLocationAlternatives || hasBedroomAlternatives) {
+      throw new BadRequestException(
+        'Please clarify your preferred location or number of bedrooms.',
+      );
+    }
+
+    // Validate explicitly stated minimum and maximum budgets.
+    const moneyAmount = String.raw`(?:\d{1,3}(?:[ .,\u00a0]\d{3})+|\d+(?:[.,]\d+)?)(?:\s*(?:milhoes|milhao|millions?|mille|thousand|mil|k|m)\s*(?:€|euros?|eur)?|\s*(?:€|euros?|eur))(?![\p{L}\p{N}])`;
+
+    const minBudgetPattern = new RegExp(
+      String.raw`\b(?:minimum(?:\s+(?:budget|price))?(?:\s+(?:de|of|is))?|minimo(?:\s+de)?|min|au moins|at least|pelo menos|no minimo)\s+(${moneyAmount})`,
+      'iu',
+    );
+
+    const maxBudgetPattern = new RegExp(
+      String.raw`\b(?:maximum(?:\s+(?:budget|price))?(?:\s+(?:de|of|is))?|maximo(?:\s+de)?|max|au maximum|up to|at most|no maximo)\s+(${moneyAmount})`,
+      'iu',
+    );
+
+    const minBudgetText = normalizedText.match(minBudgetPattern)?.[1];
+    const maxBudgetText = normalizedText.match(maxBudgetPattern)?.[1];
+
+    const explicitMin = minBudgetText
+      ? this.extractBudgetRange(`at least ${minBudgetText}`, true).minBudget
+      : null;
+
+    const explicitMax = maxBudgetText
+      ? this.extractBudgetRange(`up to ${maxBudgetText}`, true).maxBudget
+      : null;
+
+    if (
+      explicitMin !== null &&
+      explicitMax !== null &&
+      explicitMin > explicitMax
+    ) {
+      throw new BadRequestException(
+        'The minimum budget cannot be greater than the maximum budget.',
+      );
+    }
+
     const provider = process.env.AI_EXTRACTION_PROVIDER ?? 'ollama';
+
 
     if (provider === 'regex') {
       return this.localPropertySearchExtraction(text);
@@ -375,15 +453,15 @@ ${JSON.stringify(text)}
     };
 
     let minBudget = numberField('minBudget');
-let maxBudget = numberField('maxBudget');
+    let maxBudget = numberField('maxBudget');
 
-const explicitBudget = this.extractBudgetRange(text, true);
-if (
-  (explicitBudget.minBudget === null) !==
-  (explicitBudget.maxBudget === null)
-) {
-  ({ minBudget, maxBudget } = explicitBudget);
-}
+    const explicitBudget = this.extractBudgetRange(text, true);
+    if (
+      (explicitBudget.minBudget === null) !==
+      (explicitBudget.maxBudget === null)
+    ) {
+      ({ minBudget, maxBudget } = explicitBudget);
+    }
     const minArea = numberField('minArea');
     const maxArea = numberField('maxArea');
 
@@ -497,6 +575,9 @@ if (
       renovado: 'Renovated',
     };
 
+
+    const explicitFeatures = new Set(this.extractMustHave(text));
+
     const mustHave = [
       ...new Set(
         rawFeatures.map((feature: string) => {
@@ -514,7 +595,8 @@ if (
           return canonical;
         }),
       ),
-    ];
+    ].filter((feature) => explicitFeatures.has(feature));
+
 
 
     const budget =

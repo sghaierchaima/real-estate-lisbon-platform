@@ -1,0 +1,175 @@
+
+import { AiService } from './ai.service';
+
+describe('N03 - Property search extraction validation', () => {
+  let service: AiService;
+  let fetchMock: jest.SpyInstance;
+  const previousProvider = process.env.AI_EXTRACTION_PROVIDER;
+
+  beforeEach(() => {
+    process.env.AI_EXTRACTION_PROVIDER = 'ollama';
+    service = new AiService();
+    fetchMock = jest.spyOn(globalThis, 'fetch');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+
+    if (previousProvider === undefined) {
+      delete process.env.AI_EXTRACTION_PROVIDER;
+    } else {
+      process.env.AI_EXTRACTION_PROVIDER = previousProvider;
+    }
+  });
+
+  function mockExtraction(overrides: Record<string, unknown>) {
+    const extraction = {
+      location: 'Lisbon',
+      minBudget: null,
+      maxBudget: null,
+      propertyType: 'apartment',
+      bedrooms: '',
+      bathrooms: '',
+      minArea: null,
+      maxArea: null,
+      goal: 'buy',
+      mustHave: [],
+      ...overrides,
+    };
+
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        response: JSON.stringify(extraction),
+      }),
+    } as Response);
+  }
+
+  it('A - removes invented garden and swimming pool', async () => {
+    mockExtraction({
+      location: 'Oeiras',
+      propertyType: 'house',
+      bedrooms: '3',
+      minBudget: 300000,
+      maxBudget: 550000,
+      minArea: 110,
+      mustHave: ['Garden', 'Swimming pool'],
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText:
+        'Maison à Oeiras, 3 chambres, entre 300 000 et 550 000 euros, au moins 110 m².',
+    });
+
+    expect(result).toMatchObject({
+      location: 'Oeiras',
+      propertyType: 'house',
+      bedrooms: '3',
+      minBudget: 300000,
+      maxBudget: 550000,
+      minArea: 110,
+      mustHave: [],
+    });
+  });
+
+  it('B - removes invented parking', async () => {
+    mockExtraction({
+      location: 'Porto',
+      bedrooms: '2',
+      maxBudget: 350000,
+      mustHave: ['Parking'],
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText:
+        'Appartement à Porto, au moins 2 chambres, budget maximum 350 000 euros.',
+    });
+
+    expect(result).toMatchObject({
+      location: 'Porto',
+      bedrooms: '2',
+      minBudget: null,
+      maxBudget: 350000,
+      mustHave: [],
+    });
+  });
+
+  it('C - preserves a valid search without inventing a budget', async () => {
+    mockExtraction({
+      location: 'Cascais',
+      propertyType: 'villa',
+      bedrooms: '5',
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText: 'Villa à Cascais avec au moins 5 chambres.',
+    });
+
+    expect(result).toMatchObject({
+      location: 'Cascais',
+      propertyType: 'villa',
+      bedrooms: '5',
+      minBudget: null,
+      maxBudget: null,
+      mustHave: [],
+    });
+  });
+
+  it('D - rejects a search requiring clarification', async () => {
+    await expect(
+      service.extractPropertySearch({
+        searchText:
+          'Maison à Sintra ou Cascais, avec 3 ou 4 chambres.',
+      }),
+    ).rejects.toThrow('Please clarify');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('E - rejects inconsistent budget limits', async () => {
+    await expect(
+      service.extractPropertySearch({
+        searchText:
+          'Appartement à Almada, minimum de 500 000 euros, maximum de 300 000 euros.',
+      }),
+    ).rejects.toThrow(
+      'The minimum budget cannot be greater than the maximum budget.',
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('F - rejects a non-property request', async () => {
+    await expect(
+      service.extractPropertySearch({
+        searchText: 'Bonjour, merci pour votre aide.',
+      }),
+    ).rejects.toThrow('Please specify your property search criteria');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves an explicitly requested amenity', async () => {
+    mockExtraction({
+      mustHave: ['Balcony', 'Parking'],
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText: 'Appartement à Lisbonne avec balcon.',
+    });
+
+    expect(result.mustHave).toEqual(['Balcony']);
+  });
+
+  it('excludes an explicitly negated amenity', async () => {
+    mockExtraction({
+      mustHave: ['Parking'],
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText: 'Appartement à Lisbonne sans garage.',
+    });
+
+    expect(result.mustHave).not.toContain('Parking');
+  });
+});
