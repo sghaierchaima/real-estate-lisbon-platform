@@ -215,13 +215,7 @@ function getDisplayScore(
   goal: GoalType,
   marketAvg: number
 ) {
-  const localScore = computeAIScore(item, profile, goal, marketAvg);
-
-  if (item.aiScore !== null && item.aiScore !== undefined) {
-    return clamp(Math.round(item.aiScore * 0.25 + localScore * 0.75), 45, 92);
-  }
-
-  return localScore;
+  return computeAIScore(item, profile, goal, marketAvg);
 }
 
 function getScoreLabel(score: number) {
@@ -576,7 +570,7 @@ function NeighborhoodCard({
 
           <div className="mt-[18px] rounded-[18px] bg-[#F8F9FA] px-[22px] py-[16px] text-center">
             <p className="text-[12px] uppercase tracking-[0.08em] text-[#6B7280]">
-              AI Score
+              Match Score
             </p>
             <p className="mt-[2px] text-[32px] font-bold text-[#0F2340]">
               {score}/100
@@ -796,7 +790,7 @@ export default function NeighborhoodFinderPage() {
     }
 
     /*
-     * AI ranking
+     * Rule-based ranking
      */
     return data.sort(
       (a, b) =>
@@ -1021,7 +1015,7 @@ export default function NeighborhoodFinderPage() {
                   </h1>
 
                   <p className="mt-[7px] text-[17px] text-[#4B5563]">
-                    AI-powered recommendations based on real OSM data, price,
+                    Recommendations based on OSM data, price,
                     lifestyle, yield, growth and location.
                   </p>
                 </div>

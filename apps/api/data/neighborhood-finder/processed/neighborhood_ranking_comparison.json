@@ -1,0 +1,79 @@
+{
+  "baseline": "7c92f068e5a7a59f414bdbde51cb854b5c0f7396",
+  "dataset_sha256": "73730d07419918c48f36504a989b94df8ea5a269d2368ceb45fe21341c1949c0",
+  "market_average": 5355.555555555556,
+  "tested_zone_profile_goal_combinations": 288,
+  "ranking": "competition ranking: ties share the same rank",
+  "summary": [
+    {
+      "scenario": "default",
+      "zones": 18,
+      "changed_ranks": 0,
+      "max_score_delta": 2,
+      "rf_vs_rule_changed_ranks": 0,
+      "rf_vs_rule_max_score_delta": 0,
+      "best_hybrid": "Amadora",
+      "best_direct": "Amadora"
+    },
+    {
+      "scenario": "family",
+      "zones": 18,
+      "changed_ranks": 3,
+      "max_score_delta": 2,
+      "rf_vs_rule_changed_ranks": 3,
+      "rf_vs_rule_max_score_delta": 1,
+      "best_hybrid": "Amadora",
+      "best_direct": "Amadora"
+    },
+    {
+      "scenario": "investment_goal",
+      "zones": 18,
+      "changed_ranks": 1,
+      "max_score_delta": 3,
+      "rf_vs_rule_changed_ranks": 2,
+      "rf_vs_rule_max_score_delta": 1,
+      "best_hybrid": "Amadora",
+      "best_direct": "Amadora"
+    },
+    {
+      "scenario": "investor",
+      "zones": 18,
+      "changed_ranks": 2,
+      "max_score_delta": 6,
+      "rf_vs_rule_changed_ranks": 3,
+      "rf_vs_rule_max_score_delta": 1,
+      "best_hybrid": "Marvila",
+      "best_direct": "Marvila"
+    },
+    {
+      "scenario": "expat_live",
+      "zones": 18,
+      "changed_ranks": 8,
+      "max_score_delta": 3,
+      "rf_vs_rule_changed_ranks": 4,
+      "rf_vs_rule_max_score_delta": 1,
+      "best_hybrid": "Amadora",
+      "best_direct": "Benfica / Sintra / Amadora"
+    },
+    {
+      "scenario": "retirement",
+      "zones": 18,
+      "changed_ranks": 4,
+      "max_score_delta": 3,
+      "rf_vs_rule_changed_ranks": 1,
+      "rf_vs_rule_max_score_delta": 1,
+      "best_hybrid": "Amadora",
+      "best_direct": "Benfica / Amadora"
+    },
+    {
+      "scenario": "budget_400000",
+      "zones": 5,
+      "changed_ranks": 0,
+      "max_score_delta": 1,
+      "rf_vs_rule_changed_ranks": 0,
+      "rf_vs_rule_max_score_delta": 0,
+      "best_hybrid": "Amadora",
+      "best_direct": "Amadora"
+    }
+  ]
+}

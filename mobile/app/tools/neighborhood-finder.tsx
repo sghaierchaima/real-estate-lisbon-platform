@@ -613,33 +613,7 @@ function getDisplayScore(
   marketAvg:
     number,
 ) {
-  const localScore =
-    computeAIScore(
-      item,
-      profile,
-      goal,
-      marketAvg,
-    );
-
-  if (
-    item.aiScore !==
-      null &&
-    item.aiScore !==
-      undefined
-  ) {
-    return clamp(
-      Math.round(
-        item.aiScore *
-          0.25 +
-          localScore *
-            0.75,
-      ),
-      45,
-      92,
-    );
-  }
-
-  return localScore;
+  return computeAIScore(item, profile, goal, marketAvg);
 }
 
 function getScoreLabel(
