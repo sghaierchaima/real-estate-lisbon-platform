@@ -462,8 +462,18 @@ ${JSON.stringify(text)}
     ) {
       ({ minBudget, maxBudget } = explicitBudget);
     }
-    const minArea = numberField('minArea');
-    const maxArea = numberField('maxArea');
+    let minArea = numberField('minArea');
+let maxArea = numberField('maxArea');
+
+// Prioritize explicitly stated surface constraints.
+const explicitArea = this.extractArea(text);
+
+if (
+  explicitArea.minArea !== null ||
+  explicitArea.maxArea !== null
+) {
+  ({ minArea, maxArea } = explicitArea);
+}
 
     if (
       (minBudget !== null &&
