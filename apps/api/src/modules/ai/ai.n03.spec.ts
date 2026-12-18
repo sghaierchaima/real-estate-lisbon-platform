@@ -94,26 +94,28 @@ describe('N03 - Property search extraction validation', () => {
     });
   });
 
-  it('C - preserves a valid search without inventing a budget', async () => {
-    mockExtraction({
-      location: 'Cascais',
-      propertyType: 'villa',
-      bedrooms: '5',
-    });
-
-    const result = await service.extractPropertySearch({
-      searchText: 'Villa à Cascais avec au moins 5 chambres.',
-    });
-
-    expect(result).toMatchObject({
-      location: 'Cascais',
-      propertyType: 'villa',
-      bedrooms: '5',
-      minBudget: null,
-      maxBudget: null,
-      mustHave: [],
-    });
+  it('C - preserves a valid search without inventing a budget or goal', async () => {
+  mockExtraction({
+    location: 'Cascais',
+    propertyType: 'villa',
+    bedrooms: '5',
+    goal: 'invest',
   });
+
+  const result = await service.extractPropertySearch({
+    searchText: 'Villa à Cascais avec au moins 5 chambres.',
+  });
+
+  expect(result).toMatchObject({
+    location: 'Cascais',
+    propertyType: 'villa',
+    bedrooms: '5',
+    minBudget: null,
+    maxBudget: null,
+    mustHave: [],
+    goal: 'buy',
+  });
+});
 
   it('D - rejects a search requiring clarification', async () => {
     await expect(
@@ -205,4 +207,28 @@ it('corrects an explicit surface range', async () => {
     maxArea: 140,
   });
 });
+  it.each([
+    [
+      'Appartement à Lisbonne pour un investissement locatif.',
+      'invest',
+    ],
+    [
+      "Appartement à Lisbonne pour m'installer au Portugal.",
+      'relocate',
+    ],
+    [
+      'Appartement à Lisbonne pour ma retraite.',
+      'retire',
+    ],
+  ])('preserves explicit goal: %s', async (searchText, expectedGoal) => {
+    mockExtraction({
+      goal: 'buy',
+    });
+
+    const result = await service.extractPropertySearch({
+      searchText,
+    });
+
+    expect(result.goal).toBe(expectedGoal);
+  });
 });
