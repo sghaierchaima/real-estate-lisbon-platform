@@ -19,8 +19,10 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import {
+  MAX_IMAGE_SIZE,
   generateSafeImageFilename,
   validateImageFile,
+  validateImageMetadata,
 } from '../../common/utils/file-upload.util';
 
 import { UpdateStoryStatusDto } from './dto/update-story-status.dto';
@@ -80,21 +82,35 @@ findMyStories(
   @Post()
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('stories.create')
-  @UseInterceptors(
-    FilesInterceptor('images', 1, {
-      storage: diskStorage({
-        destination: './uploads/stories',
-        filename: (_req, file, callback) => {
-          callback(
-            null,
-            generateSafeImageFilename(
-              file.originalname,
-            ),
-          );
-        },
-      }),
+ @UseInterceptors(
+  FilesInterceptor('images', 1, {
+    limits: {
+      fileSize: MAX_IMAGE_SIZE,
+    },
+
+    fileFilter: (_req, file, callback) => {
+      try {
+        validateImageMetadata(file);
+        callback(null, true);
+      } catch (error) {
+        callback(error as Error, false);
+      }
+    },
+
+    storage: diskStorage({
+      destination: './uploads/stories',
+
+      filename: (_req, file, callback) => {
+        callback(
+          null,
+          generateSafeImageFilename(
+            file.originalname,
+          ),
+        );
+      },
     }),
-  )
+  }),
+)
   create(
     @UploadedFiles()
     files: Express.Multer.File[],
