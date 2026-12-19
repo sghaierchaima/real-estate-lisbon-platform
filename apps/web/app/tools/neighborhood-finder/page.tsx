@@ -244,39 +244,39 @@ function getSmartBadges(item: Neighborhood, marketAvg: number) {
   return badges.slice(0, 4);
 }
 
+function compareNeighborhoods(
+  a: Neighborhood,
+  b: Neighborhood,
+  profile: ProfileType,
+  goal: GoalType,
+  marketAvg: number,
+) {
+  const delta =
+    getDisplayScore(b, profile, goal, marketAvg) -
+    getDisplayScore(a, profile, goal, marketAvg);
+  return delta || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+
 function getRecommendationReason(
   item: Neighborhood,
   profile: ProfileType,
   goal: GoalType,
-  marketAvg: number
+  marketAvg: number,
 ) {
-  if (item.aiSummary) return item.aiSummary;
-
-  const badges = getSmartBadges(item, marketAvg);
-
-  if (profile === "family") {
-    return `${item.name} is recommended because it performs well for families, especially on safety, schools, and daily amenities.`;
-  }
-
-  if (profile === "investor") {
-    return `${item.name} is recommended for investors because it combines rental yield, growth potential, and market demand signals.`;
-  }
-
-  if (profile === "expat") {
-    return `${item.name} is recommended for expats because it combines accessibility, safety, and lifestyle quality.`;
-  }
-
-  if (goal === "retire") {
-    return `${item.name} is a strong option for retirement due to safety, lifestyle quality, and neighborhood stability.`;
-  }
-
-  if (badges.length > 0) {
-    return `${item.name} is the strongest match based on your current filters. Key signals: ${badges.join(
-      ", "
-    )}.`;
-  }
-
-  return `${item.name} is the strongest all-around option based on your budget, profile, and weighted neighborhood score.`;
+  const profileReasons = {
+    all: "Balanced weighting: lifestyle, price, rental yield and growth.",
+    family: "Family profile prioritizes lifestyle indicators.",
+    investor: "Investor profile balances lifestyle, price, rental yield and growth equally.",
+    expat: "Expat profile prioritizes lifestyle indicators.",
+  };
+  const goalReasons = {
+    all: "No specific goal adjustment.",
+    live: "Living goal considers safety and amenities.",
+    invest: "Investment goal considers rental yield and growth.",
+    retire: "Retirement goal considers safety and growth.",
+  };
+  const score = getDisplayScore(item, profile, goal, marketAvg);
+  return `${item.name}: match score ${score}/100. ${profileReasons[profile]} ${goalReasons[goal]}`;
 }
 
 function ScoreItem({
@@ -792,21 +792,7 @@ export default function NeighborhoodFinderPage() {
     /*
      * Rule-based ranking
      */
-    return data.sort(
-      (a, b) =>
-        getDisplayScore(
-          b,
-          profile,
-          goal,
-          marketAvg
-        ) -
-        getDisplayScore(
-          a,
-          profile,
-          goal,
-          marketAvg
-        )
-    );
+    return data.sort((a, b) => compareNeighborhoods(a, b, profile, goal, marketAvg));
   }, [
     neighborhoods,
     budgetMin,

@@ -616,6 +616,41 @@ function getDisplayScore(
   return computeAIScore(item, profile, goal, marketAvg);
 }
 
+function compareNeighborhoods(
+  a: MobileNeighborhood,
+  b: MobileNeighborhood,
+  profile: ProfileType,
+  goal: GoalType,
+  marketAvg: number,
+) {
+  const delta =
+    getDisplayScore(b, profile, goal, marketAvg) -
+    getDisplayScore(a, profile, goal, marketAvg);
+  return delta || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+}
+
+function getRecommendationReason(
+  item: MobileNeighborhood,
+  profile: ProfileType,
+  goal: GoalType,
+  marketAvg: number,
+) {
+  const profileReasons = {
+    all: "Balanced weighting: lifestyle, price, rental yield and growth.",
+    family: "Family profile prioritizes lifestyle indicators.",
+    investor: "Investor profile balances lifestyle, price, rental yield and growth equally.",
+    expat: "Expat profile prioritizes lifestyle indicators.",
+  };
+  const goalReasons = {
+    all: "No specific goal adjustment.",
+    live: "Living goal considers safety and amenities.",
+    invest: "Investment goal considers rental yield and growth.",
+    retire: "Retirement goal considers safety and growth.",
+  };
+  const score = getDisplayScore(item, profile, goal, marketAvg);
+  return `${item.name}: match score ${score}/100. ${profileReasons[profile]} ${goalReasons[goal]}`;
+}
+
 function getScoreLabel(
   score: number,
 ) {
@@ -984,24 +1019,7 @@ export default function NeighborhoodFinderScreen() {
           );
       }
 
-      return data.sort(
-        (
-          a,
-          b,
-        ) =>
-          getDisplayScore(
-            b,
-            profile,
-            goal,
-            marketAvg,
-          ) -
-          getDisplayScore(
-            a,
-            profile,
-            goal,
-            marketAvg,
-          ),
-      );
+      return data.sort((a, b) => compareNeighborhoods(a, b, profile, goal, marketAvg));
     }, [
       neighborhoods,
       budgetMin,
@@ -1648,8 +1666,7 @@ export default function NeighborhoodFinderScreen() {
                 styles.bestMatchText
               }
             >
-              {bestMatch.aiSummary ||
-                `${bestMatch.name} currently ranks highest for your selected profile, goal and budget.`}
+              {getRecommendationReason(bestMatch, profile, goal, marketAvg)}
             </Text>
 
             <Pressable

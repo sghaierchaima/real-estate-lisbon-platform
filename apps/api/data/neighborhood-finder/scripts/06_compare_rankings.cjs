@@ -49,7 +49,13 @@ function loadFunctions(source) {
     "function clamp(value,min,max) {" + body("clamp") + "}",
     "function computeAIScore(item,profile,goal,marketAvg) {" + body("computeAIScore") + "}",
     "function getDisplayScore(item,profile,goal,marketAvg) {" + body("getDisplayScore") + "}",
-    "({compute:computeAIScore, display:getDisplayScore})"
+    ...(source.includes("function compareNeighborhoods(")
+      ? ["function compareNeighborhoods(a,b,profile,goal,marketAvg) {" + body("compareNeighborhoods") + "}"]
+      : []),
+    ...(source.includes("function compareNeighborhoods(") && source.includes("function getRecommendationReason(")
+      ? ["function getRecommendationReason(item,profile,goal,marketAvg) {" + body("getRecommendationReason") + "}"]
+      : []),
+    "({compute:computeAIScore, display:getDisplayScore, compare:typeof compareNeighborhoods==='function'?compareNeighborhoods:null, reason:typeof getRecommendationReason==='function'?getRecommendationReason:null})"
   ].join("\n");
   return vm.runInNewContext(code, {}, {timeout: 1000});
 }
@@ -89,6 +95,9 @@ for (const r of rows) {
 const avg = rows.reduce((sum, r) => sum + r.pricePerSqm, 0) / rows.length;
 const oldWeb = old(web), oldMobile = old(mobile);
 const newWeb = current(web), newMobile = current(mobile);
+const backend = current("apps/api/src/modules/neighborhoods/neighborhood-ranking.ts");
+let orderingChecks = 0;
+let explanationChecks = 0;
 
 let checks = 0;
 for (const profile of ["all","family","investor","expat"]) {
@@ -98,6 +107,12 @@ for (const profile of ["all","family","investor","expat"]) {
       const b = newWeb.display(row,profile,goal,avg);
       assert.equal(a, oldMobile.display(row,profile,goal,avg), "Old web/mobile mismatch");
       assert.equal(b, newMobile.display(row,profile,goal,avg), "New web/mobile mismatch");
+      assert.equal(b, backend.display(row,profile,goal,avg), "Backend score mismatch");
+      const reason = newWeb.reason(row,profile,goal,avg);
+      assert.equal(reason, newMobile.reason({...row,aiSummary:"Unrelated stored text"},profile,goal,avg));
+      assert.ok(reason.includes("match score " + b + "/100"));
+      assert.ok(!reason.includes("Unrelated stored text"));
+      explanationChecks++;
       assert.equal(b, oldWeb.compute(row,profile,goal,avg), "Deterministic score mismatch");
       assert.ok(Number.isInteger(b) && b >= 45 && b <= 92);
       for (const aiScore of [null,0,100]) {
@@ -106,6 +121,20 @@ for (const profile of ["all","family","investor","expat"]) {
         assert.equal(newMobile.display(altered,profile,goal,avg), b, "Mobile depends on stored AI score");
       }
       checks++;
+    }
+    const sort = (implementation, input) =>
+      [...input].sort((a,b) => implementation.compare(a,b,profile,goal,avg)).map(r=>r.name);
+    const expected = sort(newWeb, rows);
+    for (const implementation of [newWeb,newMobile,backend]) {
+      for (const input of [rows, [...rows].reverse(), rows.map((r,i)=>({...r,aiScore:i%2?0:100}))]) {
+        assert.deepEqual(sort(implementation,input),expected);
+        orderingChecks++;
+      }
+    }
+    for (let i=1;i<expected.length;i++) {
+      const a=rows.find(r=>r.name===expected[i-1]), b=rows.find(r=>r.name===expected[i]);
+      assert.ok(newWeb.display(a,profile,goal,avg)>=newWeb.display(b,profile,goal,avg));
+      if(newWeb.display(a,profile,goal,avg)===newWeb.display(b,profile,goal,avg)) assert.ok(a.name < b.name);
     }
   }
 }
@@ -157,5 +186,7 @@ fs.writeFileSync(path.join(processed,"neighborhood_ranking_comparison.json"),JSO
 },null,2)+"\n");
 
 console.log("PASS:",checks,"zone/profile/goal combinations; web/mobile parity and AI-score independence");
+console.log("PASS:",orderingChecks,"ordering checks (web/mobile/API; reversed and altered data)");
+console.log("PASS:",explanationChecks,"matching contextual explanations");
 console.table(summary);
 console.log("CSV and JSON comparison exported.");

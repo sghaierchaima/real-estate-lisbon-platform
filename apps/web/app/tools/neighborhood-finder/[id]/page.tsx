@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/web/Navbar";
@@ -17,7 +17,6 @@ import {
   TrendingUp,
   BadgeEuro,
   ShieldCheck,
-  Sparkles,
   Database,
 } from "lucide-react";
 
@@ -113,31 +112,6 @@ export default function NeighborhoodDetailPage() {
     if (id) fetchNeighborhood();
   }, [id]);
 
-  const aiInsight = useMemo(() => {
-    if (!item) return "";
-
-    const name = item.name || "This neighborhood";
-    const growth = Number(item.growthPercent || 0);
-    const yieldValue = Number(item.rentYield || 0);
-    const safety = Number(item.safetyScore || 0);
-    const schools = Number(item.schoolsScore || 0);
-
-    if (item.aiSummary) return item.aiSummary;
-
-    if (growth >= 10 && yieldValue >= 4.2) {
-      return `${name} is attractive for investors because it combines growth potential with a strong rental yield.`;
-    }
-
-    if (schools >= 4.5 && safety >= 4.7) {
-      return `${name} is well suited for families thanks to strong safety and school indicators.`;
-    }
-
-    if (safety >= 4.7) {
-      return `${name} is a strong lifestyle option for buyers prioritizing safety and stability.`;
-    }
-
-    return `${name} offers a balanced profile based on market price, accessibility, amenities, and lifestyle indicators.`;
-  }, [item]);
 
   if (loading) {
     return (
@@ -223,22 +197,6 @@ export default function NeighborhoodDetailPage() {
               />
             </div>
 
-            <div className="mb-[30px] rounded-[22px] border border-[#F3D98B] bg-[#FFF8E1] px-[28px] py-[24px]">
-              <div className="flex items-start gap-3">
-                <div className="mt-[2px] flex h-[42px] w-[42px] items-center justify-center rounded-[12px] bg-[#C9A227] text-white">
-                  <Sparkles size={20} />
-                </div>
-                <div>
-                  <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-[#A66B00]">
-                    AI Insight
-                  </p>
-                  <p className="mt-[6px] text-[16px] leading-[1.7] text-[#4B5563]">
-                    {aiInsight}
-                  </p>
-                </div>
-              </div>
-            </div>
-
             <div className="grid gap-[30px] lg:grid-cols-[1fr_0.8fr]">
               <div className="rounded-[22px] border border-[#E5E7EB] bg-white p-[30px]">
                 <h2 className="mb-[22px] text-[28px] font-bold text-[#0F2340]">
@@ -320,7 +278,6 @@ export default function NeighborhoodDetailPage() {
                     <p>OSM schools: {item.schoolsCount}</p>
                     <p>OSM transport: {item.transportCount}</p>
                     <p>OSM amenities: {item.amenitiesCount}</p>
-                    <p>AI score: {item.aiScore ?? "—"}/100</p>
                   </div>
                 </div>
               </div>

@@ -1,5 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service';
+import {
+  compareNeighborhoods,
+  mapRankingNeighborhood,
+  type ProfileType,
+  type GoalType,
+} from './neighborhood-ranking';
 
 @Injectable()
 export class NeighborhoodsService {
@@ -7,7 +13,7 @@ export class NeighborhoodsService {
 
   findAll() {
     return this.prisma.neighborhood.findMany({
-      orderBy: [{ aiScore: 'desc' }, { pricePerSqm: 'asc' }],
+      orderBy: { name: 'asc' },
     });
   }
 
@@ -23,34 +29,43 @@ export class NeighborhoodsService {
     return neighborhood;
   }
 
-  recommend(query: {
+  async recommend(query: {
     budgetMax?: string;
     profile?: string;
     goal?: string;
     search?: string;
   }) {
-    const budgetMax = query.budgetMax ? Number(query.budgetMax) : undefined;
+    const budgetMax = query.budgetMax?.trim()
+      ? Number(query.budgetMax)
+      : undefined;
+    if (budgetMax !== undefined && (!Number.isFinite(budgetMax) || budgetMax <= 0)) {
+      throw new BadRequestException('Budget must be a positive amount.');
+    }
 
-    return this.prisma.neighborhood.findMany({
-      where: {
-        ...(budgetMax
-          ? {
-              avgPrice: {
-                lte: budgetMax,
-              },
-            }
-          : {}),
-        ...(query.search
-          ? {
-              OR: [
-                { name: { contains: query.search, mode: 'insensitive' } },
-                { zone: { contains: query.search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ aiScore: 'desc' }, { rentYield: 'desc' }],
-      take: 10,
-    });
+    const profile: ProfileType =
+      query.profile === 'family' || query.profile === 'investor' || query.profile === 'expat'
+        ? query.profile
+        : 'all';
+    const goal: GoalType =
+      query.goal === 'live' || query.goal === 'invest' || query.goal === 'retire'
+        ? query.goal
+        : 'all';
+
+    const rows = await this.findAll();
+    const entries = rows.map(row => ({ row, scoring: mapRankingNeighborhood(row) }));
+    const marketAvg = entries.length
+      ? entries.reduce((sum, item) => sum + item.scoring.pricePerSqm, 0) / entries.length
+      : 0;
+    const search = query.search?.trim().toLowerCase() || '';
+
+    return entries
+      .filter(({ row }) => budgetMax === undefined || (row.avgPrice !== null && row.avgPrice <= budgetMax))
+      .filter(({ row }) => !search ||
+        row.name.toLowerCase().includes(search) ||
+        (row.zone || '').toLowerCase().includes(search) ||
+        row.tags.some(tag => tag.toLowerCase().includes(search)))
+      .sort((a, b) => compareNeighborhoods(a.scoring, b.scoring, profile, goal, marketAvg))
+      .slice(0, 10)
+      .map(({ row }) => row);
   }
 }
