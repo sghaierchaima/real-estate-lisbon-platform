@@ -27,7 +27,6 @@ import {
 import {
   ArrowLeft,
   BadgeEuro,
-  Brain,
   Building2,
   Check,
   CheckCircle2,
@@ -465,12 +464,6 @@ export default function NeighborhoodDetailsScreen() {
         0,
     );
 
-  const aiScore =
-    typeof neighborhood.aiScore ===
-    "number"
-      ? neighborhood.aiScore
-      : null;
-
   /* ============================================================
      UI
   ============================================================ */
@@ -608,37 +601,6 @@ export default function NeighborhoodDetailsScreen() {
               "Explore market data, lifestyle scores and investment indicators for this neighborhood."}
           </Text>
 
-          {aiScore !==
-          null ? (
-            <View
-              style={
-                styles.aiScoreHero
-              }
-            >
-              <Sparkles
-                size={18}
-                color="#D4A91F"
-              />
-
-              <View>
-                <Text
-                  style={
-                    styles.aiScoreValue
-                  }
-                >
-                  {aiScore}%
-                </Text>
-
-                <Text
-                  style={
-                    styles.aiScoreLabel
-                  }
-                >
-                  AI area score
-                </Text>
-              </View>
-            </View>
-          ) : null}
         </View>
 
         {/* ====================================================
@@ -696,61 +658,6 @@ export default function NeighborhoodDetailsScreen() {
             )}%`}
           />
         </View>
-
-        {/* ====================================================
-            AI ANALYSIS
-        ==================================================== */}
-
-        {neighborhood.aiSummary ? (
-          <>
-            <SectionTitle
-              eyebrow="SMART ANALYSIS"
-              title="AI neighborhood insight"
-              description="Platform-generated analysis based on market and lifestyle indicators."
-            />
-
-            <View
-              style={
-                styles.aiCard
-              }
-            >
-              <View
-                style={
-                  styles.aiIcon
-                }
-              >
-                <Brain
-                  size={21}
-                  color="#6D28D9"
-                />
-              </View>
-
-              <View
-                style={{
-                  flex: 1,
-                }}
-              >
-                <Text
-                  style={
-                    styles.aiTitle
-                  }
-                >
-                  Smart Area Analysis
-                </Text>
-
-                <Text
-                  style={
-                    styles.aiText
-                  }
-                >
-                  {
-                    neighborhood.aiSummary
-                  }
-                </Text>
-              </View>
-            </View>
-          </>
-        ) : null}
 
         {/* ====================================================
             LIFESTYLE SCORES
