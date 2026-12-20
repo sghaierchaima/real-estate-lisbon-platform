@@ -191,9 +191,12 @@ for (const professional of professionals) {
          * 5. Best first.
          */
         .sort(
-          (a, b) =>
-            b.score - a.score,
-        )
+  (a, b) =>
+    b.score - a.score ||
+    a.professional.id.localeCompare(
+      b.professional.id,
+    ),
+)
 
         /*
          * 6. Maximum Top 3.
